@@ -123,38 +123,52 @@ function ask({ title, body = "", ok = "تأكيد", danger = false }) {
 }
 
 /* ---------- صوت الطبرات (يتولد بالمتصفح، بدون ملفات) ---------- */
-let actx = null;
+// الصوت يتولد كملف WAV ويشتغل بعنصر audio (يشتغل على الجوال حتى لو WebAudio مكتوم)
+let sadUrl = null;
+function makeSadWav() {
+  const sr = 22050;
+  const notes = [[523, 0.45], [494, 0.45], [466, 0.45], [440, 1.4]]; // وا.. وا.. وا.. واااااا
+  const total = notes.reduce((n, [, d]) => n + d, 0) + 0.2;
+  const data = new Int16Array(Math.floor(sr * total));
+  let t0 = 0.05;
+  notes.forEach(([f, d], idx) => {
+    const last = idx === notes.length - 1;
+    let phase = 0;
+    for (let i = 0; i < d * sr; i++) {
+      const t = i / sr;
+      let fr = f;
+      if (last) fr = f * (1 - 0.14 * (t / d)) * (1 + (t > 0.3 ? 0.012 * Math.sin(2 * Math.PI * 6 * t) : 0));
+      phase += (2 * Math.PI * fr) / sr;
+      let v = 0;
+      for (let h = 1; h <= 7; h++) v += Math.sin(phase * h) / h; // نغمة نحاسية
+      const env = Math.min(1, t / 0.04) * Math.min(1, (d - t) / 0.1);
+      const k = Math.floor((t0 + t) * sr);
+      if (k < data.length) data[k] = Math.max(-32767, Math.min(32767, data[k] + v * env * 9000));
+    }
+    t0 += d;
+  });
+  const buf = new ArrayBuffer(44 + data.length * 2);
+  const dv = new DataView(buf);
+  const w = (o, str) => [...str].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); dv.setUint32(4, 36 + data.length * 2, true); w(8, "WAVE"); w(12, "fmt ");
+  dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+  w(36, "data"); dv.setUint32(40, data.length * 2, true);
+  data.forEach((x, i) => dv.setInt16(44 + i * 2, x, true));
+  return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+}
+let sadAudio = null;
 function sadTrombone() {
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    if (actx.state === "suspended") actx.resume();
-    const notes = [[392, 0.45], [370, 0.45], [349, 0.45], [330, 1.3]]; // وا.. وا.. وا.. واااااا
-    let t = actx.currentTime + 0.05;
-    notes.forEach(([f, d], i) => {
-      const o = actx.createOscillator(), g = actx.createGain(), lp = actx.createBiquadFilter();
-      o.type = "sawtooth";
-      lp.type = "lowpass";
-      lp.frequency.value = 900;
-      o.frequency.setValueAtTime(f, t);
-      if (i === notes.length - 1) {
-        o.frequency.linearRampToValueAtTime(f * 0.86, t + d); // النزول الأخير
-        const v = actx.createOscillator(), vg = actx.createGain();
-        v.frequency.value = 6;
-        vg.gain.value = 9;
-        v.connect(vg).connect(o.frequency);
-        v.start(t + 0.3);
-        v.stop(t + d);
-      }
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.28, t + 0.05);
-      g.gain.setValueAtTime(0.28, t + d - 0.12);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-      o.connect(lp).connect(g).connect(actx.destination);
-      o.start(t);
-      o.stop(t + d + 0.02);
-      t += d;
-    });
-  } catch {}
+    sadUrl = sadUrl || makeSadWav();
+    sadAudio = sadAudio || new Audio(sadUrl);
+    sadAudio.volume = 1;
+    sadAudio.currentTime = 0;
+    const pr = sadAudio.play();
+    if (pr && pr.catch) pr.catch(() => toast("الصوت مكتوم. تأكد أن الجوال مو على الصامت ورفع الصوت."));
+  } catch {
+    toast("المتصفح ما يشغّل الصوت هنا.");
+  }
 }
 const soundOn = () => S.settings.sound !== false;
 const playLosers = () => {
