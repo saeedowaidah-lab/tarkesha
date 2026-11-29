@@ -32,12 +32,33 @@ export function blankForm() {
 export function formHasInput(f) {
   return f.t.some((x) => x !== "") || f.c.some((x) => x !== "");
 }
-/** Trix is always positive. Complex is signed by the form. Result = trix + complex. */
+export const TRIX_POOL = 500; // مجموع نقاط التركس في المملكة (موجب)
+export const COMPLEX_POOL = 500; // مجموع نقاط الكومبلكس في المملكة (سالب)
+const teamHas = (arr, team) => arr[team] !== "" || arr[team + 2] !== "";
+/**
+ * Trix is positive, complex is signed by the form. Result = trix + complex.
+ * Auto remainder: if only one team typed values, the other team gets the rest of the pool:
+ *   trix:    other = 500 - mine           (350 -> other +150)
+ *   complex: other = -500 - mine (signed) (-50 -> -450, +50 -> -550)
+ * The remainder goes on the first player of the other team. If both teams typed, nothing is added.
+ */
 export function kingdomFromForm(f) {
   const t = f.t.map(toNum);
   const c = f.c.map((x, i) => (f.neg[i] ? 0 - toNum(x) : toNum(x))); // 0 - 0 keeps +0, never -0
+  const auto = { t: null, c: null };
+  for (const team of [0, 1]) {
+    const other = 1 - team;
+    if (teamHas(f.t, team) && !teamHas(f.t, other)) {
+      t[other] = Math.max(0, TRIX_POOL - (t[team] + t[team + 2]));
+      auto.t = other;
+    }
+    if (teamHas(f.c, team) && !teamHas(f.c, other)) {
+      c[other] = 0 - COMPLEX_POOL - (c[team] + c[team + 2]);
+      auto.c = other;
+    }
+  }
   const r = t.map((v, i) => v + c[i]);
-  return { t, c, r };
+  return { t, c, r, auto };
 }
 export function formFromKingdom(k, index) {
   return {

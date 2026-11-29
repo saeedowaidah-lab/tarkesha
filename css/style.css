@@ -189,3 +189,4 @@ textarea{width:100%;min-height:110px;background:var(--paper);border:1px solid va
 @media (max-width:400px){.ts{font-size:34px}.res{font-size:20px;min-width:54px}.sg{width:76px}.brand{font-size:19px}}
 @media (min-width:900px){.drawer{width:340px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+.vin.auto::placeholder{color:var(--gold,#c9a24b);opacity:1;font-weight:600}

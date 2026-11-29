@@ -117,3 +117,30 @@ test("aggregate players use their own totals", () => {
   assert.equal(s.points, 300);
   assert.equal(s.wins, 1);
 });
+
+test("auto remainder: trix pool 500 (350 -> other +150)", () => {
+  const k = kingdomFromForm(form(["350", "", "", ""], ["", "", "", ""]));
+  assert.deepEqual(k.t, [350, 150, 0, 0]);
+  assert.deepEqual(k.r, [350, 150, 0, 0]);
+});
+
+test("auto remainder: complex pool -500 (-50 -> other -450, +50 -> other -550)", () => {
+  const a = kingdomFromForm(form(["", "", "", ""], ["50", "", "", ""]));
+  assert.deepEqual(a.r, [-50, -450, 0, 0]);
+  const b = kingdomFromForm(form(["", "", "", ""], ["50", "", "", ""], [false, true, true, true]));
+  assert.deepEqual(b.r, [50, -550, 0, 0]);
+});
+
+test("auto remainder works from the second team and sums partners; no auto when both typed", () => {
+  const a = kingdomFromForm(form(["", "100", "", "50"], ["", "", "", ""]));
+  assert.deepEqual(a.t, [350, 100, 0, 50]);
+  const b = kingdomFromForm(form(["300", "100", "", ""], ["", "", "", ""]));
+  assert.deepEqual(b.t, [300, 100, 0, 0]);
+});
+
+test("auto remainder survives edit round trip", () => {
+  const k = kingdomFromForm(form(["350", "", "", ""], ["50", "", "", ""], [false, true, true, true]));
+  const k2 = kingdomFromForm(formFromKingdom(k, 0));
+  assert.deepEqual(k2.r, k.r);
+  assert.deepEqual(k.r, [400, -400, 0, 0]);
+});
