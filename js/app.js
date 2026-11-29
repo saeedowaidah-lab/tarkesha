@@ -640,7 +640,7 @@ async function buildCard(g) {
   cum.slice(0, 6).forEach((k, n) => {
     txt(`المملكة ${n + 1}:  ${g.teams[0]} ${plain(k.kingdom[0])}   |   ${g.teams[1]} ${plain(k.kingdom[1])}`, 32, 985 + n * 52, "#9fb0c6", 400);
   });
-  txt("tarkesha.vercel.app", 30, H - 70, "#6b7a90", 400);
+  txt("trexnaha.vercel.app", 30, H - 70, "#6b7a90", 400);
   return c;
 }
 async function showCard(g) {
