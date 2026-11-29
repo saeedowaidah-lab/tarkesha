@@ -190,3 +190,4 @@ textarea{width:100%;min-height:110px;background:var(--paper);border:1px solid va
 @media (min-width:900px){.drawer{width:340px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 .vin.auto::placeholder{color:var(--gold,#c9a24b);opacity:1;font-weight:600}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;margin:6px 0 10px}.chk input{width:20px;height:20px;accent-color:var(--gold,#c9a24b)}

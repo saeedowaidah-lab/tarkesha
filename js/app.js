@@ -122,6 +122,45 @@ function ask({ title, body = "", ok = "تأكيد", danger = false }) {
   });
 }
 
+/* ---------- صوت الطبرات (يتولد بالمتصفح، بدون ملفات) ---------- */
+let actx = null;
+function sadTrombone() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+    const notes = [[392, 0.45], [370, 0.45], [349, 0.45], [330, 1.3]]; // وا.. وا.. وا.. واااااا
+    let t = actx.currentTime + 0.05;
+    notes.forEach(([f, d], i) => {
+      const o = actx.createOscillator(), g = actx.createGain(), lp = actx.createBiquadFilter();
+      o.type = "sawtooth";
+      lp.type = "lowpass";
+      lp.frequency.value = 900;
+      o.frequency.setValueAtTime(f, t);
+      if (i === notes.length - 1) {
+        o.frequency.linearRampToValueAtTime(f * 0.86, t + d); // النزول الأخير
+        const v = actx.createOscillator(), vg = actx.createGain();
+        v.frequency.value = 6;
+        vg.gain.value = 9;
+        v.connect(vg).connect(o.frequency);
+        v.start(t + 0.3);
+        v.stop(t + d);
+      }
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.28, t + 0.05);
+      g.gain.setValueAtTime(0.28, t + d - 0.12);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(lp).connect(g).connect(actx.destination);
+      o.start(t);
+      o.stop(t + d + 0.02);
+      t += d;
+    });
+  } catch {}
+}
+const soundOn = () => S.settings.sound !== false;
+const playLosers = () => {
+  if (soundOn() && winnerOf(curTotals()) !== null) sadTrombone();
+};
+
 /* ---------- game state ---------- */
 let F = blankForm();
 let flash = "";
@@ -217,6 +256,7 @@ function finalCard(g, { actions = true } = {}) {
     .join("");
   return `<section class="final" aria-labelledby="fh"><div class="kicker">النتيجة النهائية</div><h2 id="fh">${head}</h2>
     <div class="fcols">${cols}</div>
+    ${g.winner === null ? "" : `<button class="btn small" data-act="sound">🔊 صوت ${LOSE}</button>`}
     <p class="mvp">الأعلى نقاطاً: <b>${esc(g.players[g.mvp])}</b> ${fmt(g.playerTotals[g.mvp])}</p>
     ${
       actions
@@ -308,6 +348,9 @@ function toolsView() {
   <section class="panel"><h2>عدد الممالك في اللعبة</h2>
     <div class="stepper"><button class="btn" data-act="kdec" aria-label="أنقص">−</button><b class="num" id="kn">${S.settings.kingdoms}</b><button class="btn" data-act="kinc" aria-label="زِد">+</button></div>
     <p class="hint">يسري على اللعبة الجديدة. لتغيير اللعبة الحالية استخدم «أضف مملكة» أو «أنهِ اللعبة الآن».</p></section>
+  <section class="panel"><h2>صوت ${LOSE}</h2>
+    <label class="chk"><input type="checkbox" data-act="soundtoggle" ${soundOn() ? "checked" : ""}> يطلع صوت لما تنتهي اللعبة وتظهر النتيجة النهائية</label>
+    <div class="actions"><button class="btn" data-act="sound">جرّب الصوت</button></div></section>
   <section class="panel"><h2>نسخة احتياطية</h2>
     <p class="hint">النتائج محفوظة في هذا المتصفح فقط. انسخ النص تحت واحتفظ فيه، أو الصقه في جهاز ثاني ثم اضغط «استرجع».</p>
     <textarea id="backup" aria-label="نص النسخة الاحتياطية" spellcheck="false"></textarea>
@@ -473,6 +516,7 @@ document.addEventListener("click", async (e) => {
     }
     delete k.auto;
     delete k.over;
+    const wasEdit = !!F.edit;
     if (F.edit) {
       S.current.ks[F.edit - 1] = k;
       flash = "تم حفظ التعديل.";
@@ -485,6 +529,7 @@ document.addEventListener("click", async (e) => {
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });
     toast(complete() ? "انتهت الممالك، هذي النتيجة النهائية" : "تم تسجيل المملكة");
+    if (complete() && !wasEdit) playLosers();
   } else if (a === "clear" || a === "cancel") {
     F = blankForm();
     flash = "";
@@ -512,6 +557,7 @@ document.addEventListener("click", async (e) => {
       S.current.target = ks().length;
       save();
       render();
+      playLosers();
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   } else if (a === "reset") {
@@ -534,6 +580,11 @@ document.addEventListener("click", async (e) => {
   } else if (a === "board") {
     board = b.dataset.v;
     render();
+  } else if (a === "sound") {
+    sadTrombone();
+  } else if (a === "soundtoggle") {
+    S.settings.sound = b.checked;
+    save();
   } else if (a === "kinc" || a === "kdec") {
     S.settings.kingdoms = Math.max(1, Math.min(12, S.settings.kingdoms + (a === "kinc" ? 1 : -1)));
     if (ks().length === 0) S.current.target = S.settings.kingdoms;
