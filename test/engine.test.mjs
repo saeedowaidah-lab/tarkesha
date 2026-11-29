@@ -1,0 +1,119 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  blankForm, kingdomFromForm, formFromKingdom, formHasInput, playerTotals, teamTotals, winnerOf,
+  cumulative, makeGame, aggregate, digits, toNum, typedSign, normName,
+} from "../js/engine.js";
+
+const form = (t, c, neg = [true, true, true, true]) => ({ ...blankForm(), t, c, neg });
+
+test("Arabic-Indic and Persian digits are read as numbers", () => {
+  assert.equal(digits("١٢٣"), "123");
+  assert.equal(digits("۴۵"), "45");
+  assert.equal(toNum("  ٢٠٠ "), 200);
+  assert.equal(toNum(""), 0);
+});
+
+test("typed sign is detected", () => {
+  assert.equal(typedSign("+٥٠"), "pos");
+  assert.equal(typedSign("-30"), "neg");
+  assert.equal(typedSign("−٣٠"), "neg");
+  assert.equal(typedSign("30"), null);
+});
+
+test("kingdom: trix positive, complex negative by default, result is the sum", () => {
+  const k = kingdomFromForm(form(["200", "150", "100", "50"], ["100", "200", "0", ""]));
+  assert.deepEqual(k.t, [200, 150, 100, 50]);
+  assert.deepEqual(k.c, [-100, -200, 0, 0]);
+  assert.deepEqual(k.r, [100, -50, 100, 50]);
+});
+
+test("complex can be positive per player", () => {
+  const k = kingdomFromForm(form(["0", "0", "0", "0"], ["100", "50", "300", "50"], [false, false, true, true]));
+  assert.deepEqual(k.c, [100, 50, -300, -50]);
+  assert.deepEqual(k.r, [100, 50, -300, -50]);
+});
+
+test("form <-> kingdom round trip keeps signs and numbers", () => {
+  const k = kingdomFromForm(form(["200", "", "100", "50"], ["100", "50", "0", "20"], [false, true, true, false]));
+  const f = formFromKingdom(k, 2);
+  assert.equal(f.edit, 3);
+  const k2 = kingdomFromForm(f);
+  assert.deepEqual(k2.r, k.r);
+  assert.deepEqual(k2.c, k.c);
+});
+
+test("empty form has no input", () => {
+  assert.equal(formHasInput(blankForm()), false);
+  assert.equal(formHasInput(form(["", "", "", "5"], ["", "", "", ""])), true);
+});
+
+test("team totals pair players 0+2 and 1+3", () => {
+  const ks = [{ r: [100, -50, 150, 50] }, { r: [-200, 0, 0, 0] }];
+  assert.deepEqual(playerTotals(ks), [-100, -50, 150, 50]);
+  assert.deepEqual(teamTotals(ks), [50, 0]);
+});
+
+test("winner and tie", () => {
+  assert.equal(winnerOf([10, 5]), 0);
+  assert.equal(winnerOf([5, 10]), 1);
+  assert.equal(winnerOf([5, 5]), null);
+});
+
+test("cumulative totals run after each kingdom", () => {
+  const ks = [{ r: [100, -50, 150, 50] }, { r: [-200, 0, 0, 0] }];
+  const c = cumulative(ks);
+  assert.deepEqual(c[0].kingdom, [250, 0]);
+  assert.deepEqual(c[0].total, [250, 0]);
+  assert.deepEqual(c[1].kingdom, [-200, 0]);
+  assert.deepEqual(c[1].total, [50, 0]);
+});
+
+const game = (id, teams, players, rs) =>
+  makeGame({ id, date: "2026-11-29T10:00:00Z", teams, players, ks: rs.map((r) => ({ t: [0, 0, 0, 0], c: r, r })) });
+
+test("makeGame fills totals, winner and best player", () => {
+  const g = game("a", ["أ", "ب"], ["١", "٢", "٣", "٤"], [[300, -100, 200, -50]]);
+  assert.deepEqual(g.totals, [500, -150]);
+  assert.equal(g.winner, 0);
+  assert.equal(g.mvp, 0);
+});
+
+test("aggregate ranks teams by wins, then rate, then points", () => {
+  const h = [
+    game("1", ["الصقور", "النسور"], ["a", "b", "c", "d"], [[100, 0, 100, 0]]),
+    game("2", ["الصقور", "النسور"], ["a", "b", "c", "d"], [[0, 100, 0, 100]]),
+    game("3", ["الصقور", "الذيابه"], ["a", "e", "c", "f"], [[200, 0, 200, 0]]),
+  ];
+  const a = aggregate(h);
+  const falcons = a.teams.find((t) => t.name === "الصقور");
+  assert.equal(falcons.games, 3);
+  assert.equal(falcons.wins, 2);
+  assert.equal(falcons.losses, 1);
+  assert.equal(falcons.points, 200 + 0 + 400);
+  assert.equal(a.teams[0].name, "الصقور");
+  assert.equal(falcons.rate, 67);
+});
+
+test("aggregate merges the same team written with different hamza/taa", () => {
+  assert.equal(normName("  الأَسود "), normName("الاسود"));
+  assert.equal(normName("الذيابة"), normName("الذيابه"));
+  const h = [
+    game("1", ["الأسود", "x"], ["a", "b", "c", "d"], [[10, 0, 10, 0]]),
+    game("2", ["الاسود", "y"], ["a", "b", "c", "d"], [[10, 0, 10, 0]]),
+  ];
+  assert.equal(aggregate(h).teams.filter((t) => normName(t.name) === normName("الاسود")).length, 1);
+});
+
+test("aggregate counts tied games as ties for both sides", () => {
+  const a = aggregate([game("1", ["أ", "ب"], ["a", "b", "c", "d"], [[10, 10, 0, 0]])]);
+  assert.equal(a.teams[0].ties, 1);
+  assert.equal(a.teams[1].ties, 1);
+});
+
+test("aggregate players use their own totals", () => {
+  const a = aggregate([game("1", ["أ", "ب"], ["سعيد", "b", "c", "d"], [[300, 0, -100, 0]])]);
+  const s = a.players.find((p) => p.name === "سعيد");
+  assert.equal(s.points, 300);
+  assert.equal(s.wins, 1);
+});

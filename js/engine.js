@@ -1,0 +1,145 @@
+// Pure scoring and reporting logic. No DOM, no storage: everything here is unit tested.
+
+export const PLAYERS = 4;
+export const TEAM_OF = (i) => i % 2; // players 0 and 2 are team 1, players 1 and 3 are team 2
+export const ORDER = [0, 2, 1, 3]; // display order: team 1 members, then team 2 members
+export const DEFAULT_KINGDOMS = 4;
+
+/* ---------- number input ---------- */
+const AR = /[٠-٩]/g;
+const FA = /[۰-۹]/g;
+export function latin(s) {
+  return String(s ?? "")
+    .replace(AR, (c) => String(c.charCodeAt(0) - 0x0660))
+    .replace(FA, (c) => String(c.charCodeAt(0) - 0x06f0));
+}
+export const digits = (s) => latin(s).replace(/[^0-9]/g, "");
+export const toNum = (s) => {
+  const d = digits(s);
+  return d === "" ? 0 : Number(d);
+};
+/** Last explicit sign typed in a field: "neg", "pos" or null. */
+export function typedSign(s) {
+  const m = latin(s).match(/[+\-−‒-—]/g);
+  if (!m) return null;
+  return m[m.length - 1] === "+" ? "pos" : "neg";
+}
+
+/* ---------- one kingdom ---------- */
+export function blankForm() {
+  return { t: ["", "", "", ""], c: ["", "", "", ""], neg: [true, true, true, true], edit: null };
+}
+export function formHasInput(f) {
+  return f.t.some((x) => x !== "") || f.c.some((x) => x !== "");
+}
+/** Trix is always positive. Complex is signed by the form. Result = trix + complex. */
+export function kingdomFromForm(f) {
+  const t = f.t.map(toNum);
+  const c = f.c.map((x, i) => (f.neg[i] ? 0 - toNum(x) : toNum(x))); // 0 - 0 keeps +0, never -0
+  const r = t.map((v, i) => v + c[i]);
+  return { t, c, r };
+}
+export function formFromKingdom(k, index) {
+  return {
+    t: k.t.map(String),
+    c: k.c.map((x) => String(Math.abs(x))),
+    neg: k.c.map((x) => x <= 0),
+    edit: index + 1,
+  };
+}
+
+/* ---------- totals ---------- */
+export function playerTotals(ks) {
+  const out = [0, 0, 0, 0];
+  for (const k of ks) for (let i = 0; i < PLAYERS; i++) out[i] += k.r[i];
+  return out;
+}
+export const teamPair = (arr) => [arr[0] + arr[2], arr[1] + arr[3]];
+export const teamTotals = (ks) => teamPair(playerTotals(ks));
+export function winnerOf(totals) {
+  if (totals[0] === totals[1]) return null;
+  return totals[0] > totals[1] ? 0 : 1;
+}
+/** Running team totals after each kingdom. */
+export function cumulative(ks) {
+  const run = [0, 0];
+  return ks.map((k) => {
+    const t = teamPair(k.r);
+    run[0] += t[0];
+    run[1] += t[1];
+    return { kingdom: t, total: [run[0], run[1]] };
+  });
+}
+
+/* ---------- games and history ---------- */
+export function makeGame({ teams, players, ks, id, date }) {
+  const pt = playerTotals(ks);
+  const totals = teamPair(pt);
+  let mvp = 0;
+  pt.forEach((v, i) => {
+    if (v > pt[mvp]) mvp = i;
+  });
+  return {
+    id,
+    date,
+    teams: [...teams],
+    players: [...players],
+    ks: ks.map((k) => ({ t: [...k.t], c: [...k.c], r: [...k.r] })),
+    playerTotals: pt,
+    totals,
+    winner: winnerOf(totals),
+    mvp,
+  };
+}
+
+export const normName = (s) =>
+  String(s ?? "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/[ً-ٟـ]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .toLowerCase();
+
+/** Team and player leaderboards across saved games. */
+export function aggregate(history) {
+  const teams = new Map();
+  const players = new Map();
+  const bump = (map, key, name) => {
+    if (!map.has(key)) map.set(key, { name, games: 0, wins: 0, losses: 0, ties: 0, points: 0, best: -Infinity });
+    const e = map.get(key);
+    e.name = name;
+    return e;
+  };
+  for (const g of history) {
+    for (let t = 0; t < 2; t++) {
+      const key = normName(g.teams[t]);
+      if (!key) continue;
+      const e = bump(teams, key, g.teams[t].trim());
+      e.games++;
+      e.points += g.totals[t];
+      e.best = Math.max(e.best, g.totals[t]);
+      if (g.winner === null) e.ties++;
+      else if (g.winner === t) e.wins++;
+      else e.losses++;
+    }
+    for (let i = 0; i < PLAYERS; i++) {
+      const key = normName(g.players[i]);
+      if (!key) continue;
+      const e = bump(players, key, g.players[i].trim());
+      e.games++;
+      e.points += g.playerTotals[i];
+      e.best = Math.max(e.best, g.playerTotals[i]);
+      const t = TEAM_OF(i);
+      if (g.winner === null) e.ties++;
+      else if (g.winner === t) e.wins++;
+      else e.losses++;
+    }
+  }
+  const finish = (map) =>
+    [...map.values()]
+      .map((e) => ({ ...e, avg: Math.round(e.points / e.games), rate: Math.round((e.wins / e.games) * 100) }))
+      .sort((a, b) => b.wins - a.wins || b.rate - a.rate || b.points - a.points || a.name.localeCompare(b.name, "ar"));
+  return { teams: finish(teams), players: finish(players) };
+}

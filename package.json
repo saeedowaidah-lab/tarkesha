@@ -1,0 +1,11 @@
+{
+  "name": "trexnaha",
+  "version": "1.0.0",
+  "description": "تركسناها: حاسبة نتائج لعبة تركس كومبلكس بالشراكة",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "start": "npx --yes serve -l 4173 ."
+  }
+}
