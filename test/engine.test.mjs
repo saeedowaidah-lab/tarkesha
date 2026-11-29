@@ -22,16 +22,15 @@ test("typed sign is detected", () => {
 });
 
 test("kingdom: trix positive, complex negative by default, result is the sum", () => {
-  const k = kingdomFromForm(form(["200", "150", "100", "50"], ["100", "200", "0", ""]));
-  assert.deepEqual(k.t, [200, 150, 100, 50]);
-  assert.deepEqual(k.c, [-100, -200, 0, 0]);
-  assert.deepEqual(k.r, [100, -50, 100, 50]);
+  const k = kingdomFromForm(form(["200", "", "100", ""], ["100", "", "0", ""]));
+  assert.deepEqual(k.t, [200, 200, 100, 0]);
+  assert.deepEqual(k.c, [-100, -400, 0, 0]);
+  assert.deepEqual(k.r, [100, -200, 100, 0]);
 });
 
 test("complex can be positive per player", () => {
-  const k = kingdomFromForm(form(["0", "0", "0", "0"], ["100", "50", "300", "50"], [false, false, true, true]));
-  assert.deepEqual(k.c, [100, 50, -300, -50]);
-  assert.deepEqual(k.r, [100, 50, -300, -50]);
+  const k = kingdomFromForm(form(["", "", "", ""], ["100", "", "", ""], [false, true, true, true]));
+  assert.deepEqual(k.c, [100, -600, 0, 0]);
 });
 
 test("form <-> kingdom round trip keeps signs and numbers", () => {
@@ -131,11 +130,19 @@ test("auto remainder: complex pool -500 (-50 -> other -450, +50 -> other -550)",
   assert.deepEqual(b.r, [50, -550, 0, 0]);
 });
 
-test("auto remainder works from the second team and sums partners; no auto when both typed", () => {
+test("auto remainder from the second team sums its partners", () => {
   const a = kingdomFromForm(form(["", "100", "", "50"], ["", "", "", ""]));
   assert.deepEqual(a.t, [350, 100, 0, 50]);
-  const b = kingdomFromForm(form(["300", "100", "", ""], ["", "", "", ""]));
-  assert.deepEqual(b.t, [300, 100, 0, 0]);
+});
+
+test("every kingdom is zero-sum: the typed team decides, the other team is the remainder", () => {
+  const f = { ...form(["350", "", "200", ""], ["150", "", "300", ""]), src: { t: 0, c: 0 } };
+  const k = kingdomFromForm(f);
+  assert.equal(k.over.t, true); // 550 > 500
+  const ok = kingdomFromForm({ ...form(["300", "100", "", ""], ["50", "20", "", ""]), src: { t: 0, c: 1 } });
+  assert.deepEqual(ok.t, [300, 200, 0, 0]);
+  assert.deepEqual(ok.c, [-480, -20, 0, 0]);
+  assert.equal(ok.r.reduce((a, b) => a + b, 0), 0);
 });
 
 test("auto remainder survives edit round trip", () => {

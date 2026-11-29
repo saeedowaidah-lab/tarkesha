@@ -27,7 +27,7 @@ export function typedSign(s) {
 
 /* ---------- one kingdom ---------- */
 export function blankForm() {
-  return { t: ["", "", "", ""], c: ["", "", "", ""], neg: [true, true, true, true], edit: null };
+  return { t: ["", "", "", ""], c: ["", "", "", ""], neg: [true, true, true, true], src: { t: null, c: null }, edit: null };
 }
 export function formHasInput(f) {
   return f.t.some((x) => x !== "") || f.c.some((x) => x !== "");
@@ -35,36 +35,52 @@ export function formHasInput(f) {
 export const TRIX_POOL = 500; // مجموع نقاط التركس في المملكة (موجب)
 export const COMPLEX_POOL = 500; // مجموع نقاط الكومبلكس في المملكة (سالب)
 const teamHas = (arr, team) => arr[team] !== "" || arr[team + 2] !== "";
+/** The team that is typed for a kind (t or c): the one edited last, else the one that has input. */
+const sourceTeam = (f, kind) => {
+  const s = f.src?.[kind];
+  if (s === 0 || s === 1) return teamHas(f[kind], s) ? s : null;
+  if (teamHas(f[kind], 0)) return 0;
+  if (teamHas(f[kind], 1)) return 1;
+  return null;
+};
 /**
  * Trix is positive, complex is signed by the form. Result = trix + complex.
- * Auto remainder: if only one team typed values, the other team gets the rest of the pool:
+ * One team is typed, the other is ALWAYS the remainder, so every kingdom is zero-sum:
  *   trix:    other = 500 - mine           (350 -> other +150)
  *   complex: other = -500 - mine (signed) (-50 -> -450, +50 -> -550)
- * The remainder goes on the first player of the other team. If both teams typed, nothing is added.
+ * The remainder goes on the first player of the other team; its partner gets 0.
+ * Whatever was typed on the other team is ignored.
  */
 export function kingdomFromForm(f) {
   const t = f.t.map(toNum);
   const c = f.c.map((x, i) => (f.neg[i] ? 0 - toNum(x) : toNum(x))); // 0 - 0 keeps +0, never -0
   const auto = { t: null, c: null };
-  for (const team of [0, 1]) {
-    const other = 1 - team;
-    if (teamHas(f.t, team) && !teamHas(f.t, other)) {
-      t[other] = Math.max(0, TRIX_POOL - (t[team] + t[team + 2]));
-      auto.t = other;
-    }
-    if (teamHas(f.c, team) && !teamHas(f.c, other)) {
-      c[other] = 0 - COMPLEX_POOL - (c[team] + c[team + 2]);
-      auto.c = other;
-    }
+  const over = { t: false };
+  const st = sourceTeam(f, "t");
+  if (st !== null) {
+    const o = 1 - st;
+    const mine = t[st] + t[st + 2];
+    over.t = mine > TRIX_POOL;
+    t[o] = Math.max(0, TRIX_POOL - mine);
+    t[o + 2] = 0;
+    auto.t = o;
+  }
+  const sc = sourceTeam(f, "c");
+  if (sc !== null) {
+    const o = 1 - sc;
+    c[o] = 0 - COMPLEX_POOL - (c[sc] + c[sc + 2]);
+    c[o + 2] = 0;
+    auto.c = o;
   }
   const r = t.map((v, i) => v + c[i]);
-  return { t, c, r, auto };
+  return { t, c, r, auto, over };
 }
 export function formFromKingdom(k, index) {
   return {
     t: k.t.map(String),
     c: k.c.map((x) => String(Math.abs(x))),
     neg: k.c.map((x) => x <= 0),
+    src: { t: 0, c: 0 },
     edit: index + 1,
   };
 }

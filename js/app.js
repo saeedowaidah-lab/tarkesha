@@ -397,6 +397,10 @@ function live() {
   const m = $("#fmsg");
   m.className = flash && !formHasInput(F) ? "msg ok" : "msg";
   m.textContent = flash && !formHasInput(F) ? flash : "";
+  if (k.over.t) {
+    m.className = "msg warn";
+    m.textContent = "مجموع التركس للفريق أكثر من ٥٠٠.";
+  }
 }
 
 /* ---------- drawer ---------- */
@@ -448,6 +452,8 @@ document.addEventListener("click", async (e) => {
   const i = Number(b.dataset.i);
   if (a === "sign") {
     F.neg[i] = b.dataset.neg === "1";
+    F.src.c = i % 2;
+    for (const j of [0, 1, 2, 3]) if (j % 2 !== i % 2) F.c[j] = "";
     flash = "";
     $("#view").innerHTML = gameView();
     live();
@@ -459,6 +465,14 @@ document.addEventListener("click", async (e) => {
       return;
     }
     const k = kingdomFromForm(F);
+    if (k.over.t) {
+      const m = $("#fmsg");
+      m.className = "msg warn";
+      m.textContent = "مجموع التركس للفريق أكثر من ٥٠٠. راجع الأرقام.";
+      return;
+    }
+    delete k.auto;
+    delete k.over;
     if (F.edit) {
       S.current.ks[F.edit - 1] = k;
       flash = "تم حفظ التعديل.";
@@ -579,6 +593,15 @@ document.addEventListener("input", (e) => {
     const d = digits(raw);
     if (d !== t.value) t.value = d;
     F[f][i] = d;
+    // الفريق اللي تكتب له هو المصدر، والثاني ياخذ الباقي تلقائيا
+    F.src[f] = i % 2;
+    for (const j of [0, 1, 2, 3]) {
+      if (j % 2 !== i % 2 && F[f][j] !== "") {
+        F[f][j] = "";
+        const el = $("#" + f + j);
+        if (el) el.value = "";
+      }
+    }
     flash = "";
     live();
   } else if (t.dataset.name !== undefined) {
