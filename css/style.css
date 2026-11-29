@@ -83,6 +83,7 @@ button{cursor:pointer}
 .team.lead{background:var(--lead)}
 .tname{font:inherit;font-size:18px;font-weight:600;background:transparent;border:1px solid transparent;border-bottom-color:var(--line);border-radius:8px;padding:4px 6px;color:var(--ink);width:100%;text-align:center;min-height:40px}
 .ts{font-size:40px;font-weight:600;line-height:1.2}
+.ts.preview{opacity:.8;font-style:normal;text-shadow:none}.ts.preview::after{content:"•";font-size:14px;margin-inline-start:6px;color:var(--gold,#c9a24b);vertical-align:middle}
 .badge{display:inline-block;font-size:14px;font-weight:600;padding:2px 14px;border-radius:999px;color:#fff;min-height:26px}
 .badge.win{background:var(--pos)} .badge.lose{background:var(--neg)} .badge.tie{background:var(--muted)} .badge.none{visibility:hidden}
 

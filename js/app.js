@@ -145,7 +145,7 @@ function totalsCards() {
     .map(
       (t) => `<div class="team t${t} ${any && winnerOf(tot) === t ? "lead" : ""}">
         <input class="tname" data-team="${t}" value="${esc(S.teams[t])}" maxlength="24" aria-label="اسم الفريق ${t + 1}" autocomplete="off">
-        <div class="ts" id="ts${t}">${fmt(tot[t])}</div>${badge(tot, t, any)}</div>`,
+        <div class="ts" id="ts${t}">${fmt(tot[t])}</div><span id="tb${t}">${badge(tot, t, any)}</span></div>`,
     )
     .join("")}</section>`;
 }
@@ -364,6 +364,19 @@ function live() {
   for (let i = 0; i < 4; i++) {
     const e = $("#r" + i);
     if (e) e.innerHTML = fmt(k.r[i]);
+  }
+  // الإجمالي فوق يتحدث فورا مع الكتابة (يشمل المملكة اللي تنكتب الحين)
+  const base = ks().filter((_, i) => i !== F.edit - 1);
+  const has = formHasInput(F);
+  const tot = teamTotals(has ? [...base, k] : base);
+  const anyK = has || base.length > 0;
+  for (let t = 0; t < 2; t++) {
+    const el = $("#ts" + t);
+    if (!el) continue;
+    el.innerHTML = fmt(tot[t]);
+    el.classList.toggle("preview", has);
+    $("#tb" + t).innerHTML = badge(tot, t, anyK);
+    el.closest(".team").classList.toggle("lead", anyK && winnerOf(tot) === t);
   }
   $("#kres").innerHTML = [0, 1].map((t) => `<div class="kr t${t}"><small>نتيجة المملكة: ${esc(S.teams[t])}</small><b>${fmt(k.r[t] + k.r[t + 2])}</b></div>`).join("");
   const m = $("#fmsg");
