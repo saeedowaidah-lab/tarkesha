@@ -27,7 +27,7 @@ export function typedSign(s) {
 
 /* ---------- one kingdom ---------- */
 export function blankForm() {
-  return { t: ["", "", "", ""], c: ["", "", "", ""], neg: [true, true, true, true], src: { t: null, c: null }, edit: null };
+  return { t: ["", "", "", ""], c: ["", "", "", ""], neg: [true, true, true, true], src: { t: null, c: null }, owner: { t: null, c: null }, edit: null };
 }
 export function formHasInput(f) {
   return f.t.some((x) => x !== "") || f.c.some((x) => x !== "");
@@ -73,7 +73,8 @@ export function kingdomFromForm(f) {
     auto.c = o;
   }
   const r = t.map((v, i) => v + c[i]);
-  return { t, c, r, auto, over };
+  const owner = { t: f.owner?.t ?? null, c: f.owner?.c ?? null };
+  return { t, c, r, auto, over, owner };
 }
 export function formFromKingdom(k, index) {
   return {
@@ -81,6 +82,7 @@ export function formFromKingdom(k, index) {
     c: k.c.map((x) => String(Math.abs(x))),
     neg: k.c.map((x) => x <= 0),
     src: { t: 0, c: 0 },
+    owner: { t: k.owner?.t ?? null, c: k.owner?.c ?? null },
     edit: index + 1,
   };
 }
@@ -121,7 +123,7 @@ export function makeGame({ teams, players, ks, id, date }) {
     date,
     teams: [...teams],
     players: [...players],
-    ks: ks.map((k) => ({ t: [...k.t], c: [...k.c], r: [...k.r] })),
+    ks: ks.map((k) => ({ t: [...k.t], c: [...k.c], r: [...k.r], owner: { t: k.owner?.t ?? null, c: k.owner?.c ?? null } })),
     playerTotals: pt,
     totals,
     winner: winnerOf(totals),
@@ -179,4 +181,70 @@ export function aggregate(history) {
       .map((e) => ({ ...e, avg: Math.round(e.points / e.games), rate: Math.round((e.wins / e.games) * 100) }))
       .sort((a, b) => b.wins - a.wins || b.rate - a.rate || b.points - a.points || a.name.localeCompare(b.name, "ar"));
   return { teams: finish(teams), players: finish(players) };
+}
+
+/* ---------- فلتر الشهر والألقاب ---------- */
+export const monthOf = (g) => String(g.date || "").slice(0, 7); // "2026-11"
+export const monthsOf = (history) => [...new Set(history.map(monthOf).filter(Boolean))].sort().reverse();
+export const inMonth = (history, ym) => (ym ? history.filter((g) => monthOf(g) === ym) : history);
+
+/** Per-player extras: longest win streak, best/worst kingdom, kingdoms owned. History is newest first. */
+export function playerExtras(history) {
+  const m = new Map();
+  const get = (key, name) => {
+    if (!m.has(key)) m.set(key, { name, streak: 0, cur: 0, bestK: -Infinity, worstK: Infinity, ownedT: 0, ownedC: 0, ownedPts: 0 });
+    const e = m.get(key);
+    e.name = name;
+    return e;
+  };
+  for (const g of [...history].reverse()) {
+    for (let i = 0; i < PLAYERS; i++) {
+      const key = normName(g.players[i]);
+      if (!key) continue;
+      const e = get(key, g.players[i].trim());
+      if (g.winner === TEAM_OF(i)) {
+        e.cur++;
+        e.streak = Math.max(e.streak, e.cur);
+      } else e.cur = 0;
+      for (const k of g.ks) {
+        e.bestK = Math.max(e.bestK, k.r[i]);
+        e.worstK = Math.min(e.worstK, k.r[i]);
+      }
+    }
+    for (const k of g.ks) {
+      for (const kind of ["t", "c"]) {
+        const o = k.owner?.[kind];
+        if (o === null || o === undefined) continue;
+        const key = normName(g.players[o]);
+        if (!key) continue;
+        const e = get(key, g.players[o].trim());
+        if (kind === "t") e.ownedT++;
+        else e.ownedC++;
+        e.ownedPts += teamPair(k.r)[TEAM_OF(o)];
+      }
+    }
+  }
+  return m;
+}
+
+const ar = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${few}` : `${n} ${many}`);
+/** Titles shown on the leaderboard page. */
+export function awards(history) {
+  const a = aggregate(history);
+  const x = playerExtras(history);
+  const pick = (arr, fn) => arr.reduce((best, e) => (best === null || fn(e) > fn(best) ? e : best), null);
+  const rows = a.players.map((p) => ({ ...p, ...(x.get(normName(p.name)) || {}) }));
+  if (!rows.length) return [];
+  const out = [];
+  const tab = pick(rows, (e) => e.losses);
+  if (tab && tab.losses > 0) out.push({ icon: "🐔", title: "أكثر طبرات", name: tab.name, value: ar(tab.losses, "مرة وحدة", "مرتين", "مرات", "مرة") });
+  const st = pick(rows, (e) => e.streak ?? 0);
+  if (st && st.streak > 0) out.push({ icon: "🔥", title: "أطول سلسلة فوز", name: st.name, value: ar(st.streak, "لعبة وحدة", "لعبتين", "ألعاب", "لعبة") });
+  const best = pick(rows, (e) => e.bestK ?? -Infinity);
+  if (best && Number.isFinite(best.bestK)) out.push({ icon: "🏆", title: "أعلى نتيجة في مملكة", name: best.name, value: String(best.bestK) });
+  const worst = pick(rows, (e) => -(e.worstK ?? Infinity));
+  if (worst && Number.isFinite(worst.worstK)) out.push({ icon: "💥", title: "أسوأ نتيجة في مملكة", name: worst.name, value: String(worst.worstK) });
+  const own = pick(rows, (e) => (e.ownedT ?? 0) + (e.ownedC ?? 0));
+  if (own && (own.ownedT || own.ownedC)) out.push({ icon: "👑", title: "أكثر صاحب مملكة", name: own.name, value: ar((own.ownedT || 0) + (own.ownedC || 0), "مملكة وحدة", "مملكتين", "ممالك", "مملكة") });
+  return out;
 }

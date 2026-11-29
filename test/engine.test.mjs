@@ -151,3 +151,24 @@ test("auto remainder survives edit round trip", () => {
   assert.deepEqual(k2.r, k.r);
   assert.deepEqual(k.r, [400, -400, 0, 0]);
 });
+
+test("owner is carried through kingdom, form and game", () => {
+  const f = { ...form(["350", "", "", ""], ["50", "", "", ""]), owner: { t: 0, c: 1 } };
+  const k = kingdomFromForm(f);
+  assert.deepEqual(k.owner, { t: 0, c: 1 });
+  assert.deepEqual(formFromKingdom(k, 0).owner, { t: 0, c: 1 });
+  const g = makeGame({ teams: ["أ", "ب"], players: ["1", "2", "3", "4"], ks: [k], id: "x", date: "2026-11-01" });
+  assert.deepEqual(g.ks[0].owner, { t: 0, c: 1 });
+});
+
+test("awards: tabara, streak, best kingdom, month filter", async () => {
+  const { awards, inMonth, monthsOf } = await import("../js/engine.js");
+  const mk = (id, date, r) => makeGame({ teams: ["أ", "ب"], players: ["سعيد", "خالد", "مهيوب", "فهد"], ks: [{ t: [0, 0, 0, 0], c: [0, 0, 0, 0], r, owner: { t: 0, c: null } }], id, date });
+  const h = [mk("3", "2026-12-02", [100, -100, 100, -100]), mk("2", "2026-11-02", [100, -100, 100, -100]), mk("1", "2026-11-01", [-50, 50, -50, 50])];
+  assert.deepEqual(monthsOf(h), ["2026-12", "2026-11"]);
+  assert.equal(inMonth(h, "2026-11").length, 2);
+  const a = awards(h);
+  assert.equal(a.find((x) => x.title === "أطول سلسلة فوز").value, "لعبتين");
+  assert.equal(a.find((x) => x.title === "أعلى نتيجة في مملكة").value, "100");
+  assert.ok(a.find((x) => x.title === "أكثر طبرات"));
+});

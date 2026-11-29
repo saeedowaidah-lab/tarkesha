@@ -1,5 +1,5 @@
 // Offline cache: static files are cached on first load, the page itself refreshes from the network when online.
-const CACHE = "trexnaha-v1";
+const CACHE = "trexnaha-v2";
 const ASSETS = [
   "./", "index.html", "css/style.css", "js/app.js", "js/engine.js", "logo.svg", "favicon.svg", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
