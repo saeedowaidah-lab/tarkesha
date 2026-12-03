@@ -211,3 +211,4 @@ details.setup summary{cursor:pointer;font-size:14px;font-weight:600}
 .chip:disabled{opacity:.45;cursor:not-allowed}
 .own2{margin:10px 0}.own2>b{display:block;font-size:14px;margin-bottom:6px}
 .g4{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g4 .chip{width:100%;padding:10px 8px;font-size:14px;text-align:center}
+.ordn{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;border-radius:50%;background:var(--ink,#1c2a3a);color:#fff;font-size:13px;margin-inline-end:8px;flex:none}

@@ -300,15 +300,18 @@ function slotBar() {
   const tabs = slots()
     .map((x, i) => `<button class="chip slot" data-act="slot" data-n="${i}" aria-pressed="${i === cs}">${i + 1} · ${esc(ownerName(i))}${x ? " ✓" : ""}</button>`)
     .join("");
-  const setup = slots()
+  const locked = ks().length > 0;
+  const setup = [0, 1, 2, 3]
+    .slice(0, Math.min(4, slots().length))
     .map(
-      (x, i) => `<div class="own2"><b>مين صاحب المملكة ${ORD[i] || i + 1}؟</b><div class="g4">${[0, 1, 2, 3]
-        .map((pl) => `<button class="chip t${pl % 2}" data-act="setowner" data-n="${i}" data-p="${pl}" aria-pressed="${S.current.owners[i] === pl}" ${x ? "disabled" : ""}>${esc(S.players[pl])}</button>`)
+      (n) => `<div class="own2"><b>${n + 1}. مين صاحب المملكة ${ORD[n]}؟</b><div class="g4">${[0, 1, 2, 3]
+        .map((pl) => `<button class="chip t${pl % 2}" data-act="swap" data-n="${n}" data-p="${pl}" aria-pressed="${pl === n}" ${locked || pl < n ? "disabled" : ""}>${esc(S.players[pl])}</button>`)
         .join("")}</div></div>`,
     )
     .join("");
   return `<div class="slots"><div class="chips sm" aria-label="الممالك">${tabs}</div>
-    <details class="setup" ${ks().length === 0 ? "open" : ""}><summary>ترتيب الممالك: مين صاحب كل مملكة؟</summary>${setup}</details></div>`;
+    <details class="setup" ${ks().length === 0 ? "open" : ""}><summary>ترتيب اللاعبين: الأولى ثم الثانية ثم الثالثة ثم الرابعة</summary>${setup}
+    <p class="hint">${locked ? "الترتيب ينقفل بعد تسجيل أول مملكة. للتغيير ابدأ لعبة جديدة." : "الأول والثالث فريق، والثاني والرابع فريق. اختر بالترتيب: الأولى أولاً."}</p></details></div>`;
 }
 function ownerPicker() {
   const row = (kind, label) => `<div class="own"><span>${label}</span><div class="chips sm">${[0, 1, 2, 3]
@@ -324,7 +327,7 @@ function entryPanel() {
       const rows = [t, t + 2]
         .map(
           (i) => `<div class="pl">
-          <div class="pt"><input class="nm" list="roster" data-name="${i}" value="${esc(S.players[i])}" maxlength="20" aria-label="اسم اللاعب" autocomplete="off"><span class="res" id="r${i}"></span></div>
+          <div class="pt"><b class="ordn" title="ترتيب المملكة">${i + 1}</b><input class="nm" list="roster" data-name="${i}" value="${esc(S.players[i])}" maxlength="20" aria-label="اسم اللاعب" autocomplete="off"><span class="res" id="r${i}"></span></div>
           <div class="fields">
             <label class="fld"><span>تركس</span><input class="vin" type="text" inputmode="numeric" autocomplete="off" data-f="t" data-i="${i}" id="t${i}" value="${esc(F.t[i])}" placeholder="0" aria-label="تركس ${esc(S.players[i])}"></label>
             <div class="fld"><span>كومبلكس</span><div class="in">
@@ -748,10 +751,14 @@ document.addEventListener("click", async (e) => {
     F.slot = n;
     flash = "";
     render();
-  } else if (a === "setowner") {
-    S.current.owners[Number(b.dataset.n)] = Number(b.dataset.p);
-    save();
-    render();
+  } else if (a === "swap") {
+    const n = Number(b.dataset.n), pl = Number(b.dataset.p);
+    if (ks().length === 0 && pl > n) {
+      [S.players[n], S.players[pl]] = [S.players[pl], S.players[n]];
+      F = blankForm();
+      save();
+      render();
+    }
   } else if (a === "clear" || a === "cancel") {
     F = blankForm();
     flash = "";
