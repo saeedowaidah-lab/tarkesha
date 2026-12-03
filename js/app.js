@@ -396,6 +396,13 @@ function finalCard(g, { actions = true } = {}) {
     }</section>`;
 }
 
+function problem(k) {
+  if (k.over.t) return "مجموع التركس للفريق أكثر من ٥٠٠. راجع الأرقام.";
+  const w = (d) => (d > 0 ? `زيادة ${d}` : `ناقص ${-d}`);
+  if (k.bad.t) return `مجموع التركس للفريقين ${500 + k.bad.t} والمفروض ٥٠٠ (${w(k.bad.t)}). اكتب لفريق واحد وخل الثاني يحسب الباقي، أو صحّح الأرقام.`;
+  if (k.bad.c) return `مجموع الكومبلكس للفريقين ${-500 + k.bad.c} والمفروض −٥٠٠ (${w(k.bad.c)}). اكتب لفريق واحد وخل الثاني يحسب الباقي، أو صحّح الأرقام.`;
+  return "";
+}
 function liveGame() {
   return makeGame({ teams: S.teams, players: S.players, ks: ks(), id: "live", date: new Date().toISOString() });
 }
@@ -596,9 +603,9 @@ function live() {
   const m = $("#fmsg");
   m.className = flash && !formHasInput(F) ? "msg ok" : "msg";
   m.textContent = flash && !formHasInput(F) ? flash : "";
-  if (k.over.t) {
+  if (problem(k)) {
     m.className = "msg warn";
-    m.textContent = "مجموع التركس للفريق أكثر من ٥٠٠.";
+    m.textContent = problem(k);
   }
 }
 
@@ -726,14 +733,15 @@ document.addEventListener("click", async (e) => {
       return;
     }
     const k = kingdomFromForm(F);
-    if (k.over.t) {
+    if (problem(k)) {
       const m = $("#fmsg");
       m.className = "msg warn";
-      m.textContent = "مجموع التركس للفريق أكثر من ٥٠٠. راجع الأرقام.";
+      m.textContent = problem(k);
       return;
     }
     delete k.auto;
     delete k.over;
+    delete k.bad;
     const cs = curSlot();
     if (cs < 0) return;
     const wasEdit = F.edit != null;

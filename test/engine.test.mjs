@@ -185,3 +185,11 @@ test("awards: tabara, streak, best kingdom, month filter", async () => {
   assert.equal(a.find((x) => x.title === "أعلى نتيجة في مملكة").value, "100");
   assert.ok(a.find((x) => x.title === "أكثر طبرات"));
 });
+
+test("both teams typed: totals must match the pools, otherwise flagged", () => {
+  const bad = kingdomFromForm(form(["", "350", "350", ""], ["", "115", "175", ""]));
+  assert.equal(bad.bad.t, 200);
+  assert.equal(bad.bad.c, 210);
+  const ok = kingdomFromForm(form(["350", "150", "", ""], ["175", "325", "", ""]));
+  assert.deepEqual([ok.bad.t, ok.bad.c], [0, 0]);
+});

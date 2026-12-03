@@ -70,9 +70,13 @@ export function kingdomFromForm(f) {
     x[1 - sc] += 0 - COMPLEX_POOL - (c[sc] + c[sc + 2]);
     auto.c = 1 - sc;
   }
+  // كتبت للفريقين: لازم المجموع يطابق الـ500 (تركس +500، كومبلكس −500)، وإلا الحساب غلط
+  const bad = { t: 0, c: 0 };
+  if (st === null && f.t.some((v) => v !== "") && teamHas(f.t, 0) && teamHas(f.t, 1)) bad.t = t.reduce((a, b) => a + b, 0) - TRIX_POOL;
+  if (sc === null && teamHas(f.c, 0) && teamHas(f.c, 1)) bad.c = c.reduce((a, b) => a + b, 0) + COMPLEX_POOL;
   const r = t.map((v, i) => v + c[i]);
   const owner = { t: f.owner?.t ?? null, c: f.owner?.c ?? null };
-  return { t, c, r, x, auto, over, owner };
+  return { t, c, r, x, auto, over, bad, owner };
 }
 /**
  * Rebuild the entry form from a saved kingdom. Only the typed team is filled (the other team is the remainder),
