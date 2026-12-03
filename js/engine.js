@@ -56,27 +56,23 @@ export function kingdomFromForm(f) {
   const c = f.c.map((x, i) => (f.neg[i] ? 0 - toNum(x) : toNum(x))); // 0 - 0 keeps +0, never -0
   const auto = { t: null, c: null };
   const over = { t: false };
+  // الباقي من الـ500 ما ينكتب على أي لاعب: يروح للفريق الثاني في الإجمالي فقط (x)
+  const x = [0, 0];
   const st = sourceTeam(f, "t");
   if (st !== null) {
-    const o = 1 - st;
     const mine = t[st] + t[st + 2];
     over.t = mine > TRIX_POOL;
-    const rest = Math.max(0, TRIX_POOL - mine);
-    t[o] = Math.ceil(rest / 2); // الباقي للفريق كله، يتوزع بالتساوي على لاعبيه
-    t[o + 2] = rest - t[o];
-    auto.t = o;
+    x[1 - st] += Math.max(0, TRIX_POOL - mine);
+    auto.t = 1 - st;
   }
   const sc = sourceTeam(f, "c");
   if (sc !== null) {
-    const o = 1 - sc;
-    const rest = 0 - COMPLEX_POOL - (c[sc] + c[sc + 2]);
-    c[o] = rest < 0 ? Math.floor(rest / 2) : Math.ceil(rest / 2);
-    c[o + 2] = rest - c[o];
-    auto.c = o;
+    x[1 - sc] += 0 - COMPLEX_POOL - (c[sc] + c[sc + 2]);
+    auto.c = 1 - sc;
   }
   const r = t.map((v, i) => v + c[i]);
   const owner = { t: f.owner?.t ?? null, c: f.owner?.c ?? null };
-  return { t, c, r, auto, over, owner };
+  return { t, c, r, x, auto, over, owner };
 }
 /**
  * Rebuild the entry form from a saved kingdom. Only the typed team is filled (the other team is the remainder),
@@ -89,9 +85,8 @@ export function formFromKingdom(k, index) {
   for (const kind of ["t", "c"]) {
     const sums = [k[kind][0] + k[kind][2], k[kind][1] + k[kind][3]];
     if (sums[0] === 0 && sums[1] === 0) continue; // ما انكتب
-    const st = sums[0] !== 0 ? 0 : 1;
-    f.src[kind] = st;
-    for (const i of [st, st + 2]) {
+    f.src[kind] = sums[0] !== 0 ? 0 : 1;
+    for (let i = 0; i < 4; i++) {
       const v = k[kind][i];
       if (v === 0) continue;
       if (kind === "t") f.t[i] = String(v);
@@ -111,7 +106,17 @@ export function playerTotals(ks) {
   return out;
 }
 export const teamPair = (arr) => [arr[0] + arr[2], arr[1] + arr[3]];
-export const teamTotals = (ks) => teamPair(playerTotals(ks));
+/** نتيجة الفريقين في مملكة: نقاط اللاعبين + الباقي التلقائي للفريق (x). */
+export const kTeam = (k) => [k.r[0] + k.r[2] + (k.x?.[0] || 0), k.r[1] + k.r[3] + (k.x?.[1] || 0)];
+export const teamTotals = (ks) => {
+  const out = [0, 0];
+  for (const k of ks) {
+    const t = kTeam(k);
+    out[0] += t[0];
+    out[1] += t[1];
+  }
+  return out;
+};
 export function winnerOf(totals) {
   if (totals[0] === totals[1]) return null;
   return totals[0] > totals[1] ? 0 : 1;
@@ -120,7 +125,7 @@ export function winnerOf(totals) {
 export function cumulative(ks) {
   const run = [0, 0];
   return ks.map((k) => {
-    const t = teamPair(k.r);
+    const t = kTeam(k);
     run[0] += t[0];
     run[1] += t[1];
     return { kingdom: t, total: [run[0], run[1]] };
@@ -130,7 +135,7 @@ export function cumulative(ks) {
 /* ---------- games and history ---------- */
 export function makeGame({ teams, players, ks, id, date }) {
   const pt = playerTotals(ks);
-  const totals = teamPair(pt);
+  const totals = teamTotals(ks);
   let mvp = 0;
   pt.forEach((v, i) => {
     if (v > pt[mvp]) mvp = i;
@@ -140,7 +145,7 @@ export function makeGame({ teams, players, ks, id, date }) {
     date,
     teams: [...teams],
     players: [...players],
-    ks: ks.map((k) => ({ t: [...k.t], c: [...k.c], r: [...k.r], owner: { t: k.owner?.t ?? null, c: k.owner?.c ?? null } })),
+    ks: ks.map((k) => ({ t: [...k.t], c: [...k.c], r: [...k.r], x: [k.x?.[0] || 0, k.x?.[1] || 0], owner: { t: k.owner?.t ?? null, c: k.owner?.c ?? null } })),
     playerTotals: pt,
     totals,
     winner: winnerOf(totals),
@@ -237,7 +242,7 @@ export function playerExtras(history) {
         const e = get(key, g.players[o].trim());
         if (kind === "t") e.ownedT++;
         else e.ownedC++;
-        e.ownedPts += teamPair(k.r)[TEAM_OF(o)];
+        e.ownedPts += kTeam(k)[TEAM_OF(o)];
       }
     }
   }

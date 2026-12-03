@@ -1,6 +1,6 @@
 import {
   ORDER, TEAM_OF, DEFAULT_KINGDOMS, latin, digits, typedSign, blankForm, formHasInput,
-  kingdomFromForm, formFromKingdom, playerTotals, teamPair, teamTotals, winnerOf, cumulative, awards, inMonth, monthsOf,
+  kingdomFromForm, formFromKingdom, playerTotals, teamPair, kTeam, teamTotals, winnerOf, cumulative, awards, inMonth, monthsOf,
   makeGame, aggregate,
 } from "./engine.js";
 
@@ -358,7 +358,7 @@ function kingdomCard(k, n, { editable = true, names = S.players, teams = S.teams
             <b class="kpr">${fmt(k.r[i])}</b></div>`,
         )
         .join("");
-      return `<div class="kt t${t}"><div class="ktn"><span>${esc(teams[t])}</span><b>${fmt(k.r[t] + k.r[t + 2])}</b></div>${members}</div>`;
+      return `<div class="kt t${t}"><div class="ktn"><span>${esc(teams[t])}</span><b>${fmt(kTeam(k)[t])}</b></div>${members}</div>`;
     })
     .join("");
   const ow = [k.owner?.t, k.owner?.c];
@@ -559,25 +559,19 @@ function live() {
     if (e) e.innerHTML = fmt(k.r[i]);
   }
   // الباقي من الـ500 يروح للفريق كله (مو للاعب واحد) ويظهر في شريط فوق الفريق
-  const autoTeams = new Set([k.auto.t, k.auto.c].filter((x) => x !== null));
   for (let i = 0; i < 4; i++) {
     const ti = $("#t" + i), ci = $("#c" + i);
     if (ti) ti.placeholder = "0";
     if (ci) ci.placeholder = "0";
-    const isAuto = autoTeams.has(i % 2);
-    ti?.closest(".pl")?.classList.toggle("dim", isAuto);
-    if (isAuto) {
-      const r = $("#r" + i);
-      if (r) r.textContent = "—";
-    }
+    ti?.closest(".pl")?.classList.remove("dim");
   }
   for (let t = 0; t < 2; t++) {
     const ab = $("#ab" + t);
     if (!ab) continue;
     const parts = [];
-    if (k.auto.t === t) parts.push(`تركس ${plain(k.t[t] + k.t[t + 2])}`);
-    if (k.auto.c === t) parts.push(`كومبلكس ${plain(k.c[t] + k.c[t + 2])}`);
-    ab.innerHTML = parts.length ? `الباقي تلقائياً لـ${esc(S.teams[t])}: <b>${parts.join(" · ")}</b>` : "";
+    if (k.auto.t === t) parts.push(`تركس ${plain(500 - (k.t[1 - t] + k.t[3 - t]))}`);
+    if (k.auto.c === t) parts.push(`كومبلكس ${plain(0 - 500 - (k.c[1 - t] + k.c[3 - t]))}`);
+    ab.innerHTML = parts.length ? `يضاف للإجمالي فقط لـ${esc(S.teams[t])}: <b>${parts.join(" · ")}</b>` : "";
     ab.hidden = !parts.length;
   }
   // الإجمالي فوق يتحدث فورا مع الكتابة (يشمل المملكة اللي تنكتب الحين)
@@ -594,7 +588,7 @@ function live() {
     $("#tb" + t).innerHTML = badge(tot, t, anyK);
     el.closest(".team").classList.toggle("lead", anyK && winnerOf(tot) === t);
   }
-  $("#kres").innerHTML = [0, 1].map((t) => `<div class="kr t${t}"><small>نتيجة المملكة: ${esc(S.teams[t])}</small><b>${fmt(k.r[t] + k.r[t + 2])}</b></div>`).join("");
+  $("#kres").innerHTML = [0, 1].map((t) => `<div class="kr t${t}"><small>نتيجة المملكة: ${esc(S.teams[t])}</small><b>${fmt(kTeam(k)[t])}</b></div>`).join("");
   const m = $("#fmsg");
   m.className = flash && !formHasInput(F) ? "msg ok" : "msg";
   m.textContent = flash && !formHasInput(F) ? flash : "";
@@ -632,7 +626,7 @@ async function archive() {
 }
 function shareText(g) {
   const line = (t) => `${g.teams[t]}${g.winner === null ? "" : g.winner === t ? ` (${WIN})` : ` (${LOSE})`}: ${plain(g.totals[t])} (${g.players[t]} ${plain(g.playerTotals[t])}، ${g.players[t + 2]} ${plain(g.playerTotals[t + 2])})`;
-  const rows = g.ks.map((k, n) => `المملكة ${n + 1}: ${g.teams[0]} ${plain(k.r[0] + k.r[2])} | ${g.teams[1]} ${plain(k.r[1] + k.r[3])}`);
+  const rows = g.ks.map((k, n) => `المملكة ${n + 1}: ${g.teams[0]} ${plain(kTeam(k)[0])} | ${g.teams[1]} ${plain(kTeam(k)[1])}`);
   return `نتيجة تركسناها (${kingdomsText(g.ks.length)})\n${line(0)}\n${line(1)}\n\n${rows.join("\n")}`;
 }
 function showText(txt, msgTarget) {
