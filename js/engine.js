@@ -27,7 +27,7 @@ export function typedSign(s) {
 
 /* ---------- one kingdom ---------- */
 export function blankForm() {
-  return { t: ["", "", "", ""], c: ["", "", "", ""], neg: [true, true, true, true], src: { t: null, c: null }, owner: { t: null, c: null }, edit: null };
+  return { t: ["", "", "", ""], c: ["", "", "", ""], neg: [true, true, true, true], src: { t: null, c: null }, owner: { t: null, c: null }, slot: null, edit: null };
 }
 export function formHasInput(f) {
   return f.t.some((x) => x !== "") || f.c.some((x) => x !== "");

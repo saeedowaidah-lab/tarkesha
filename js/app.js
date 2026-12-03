@@ -18,11 +18,23 @@ try {
 } catch {
   storageOK = false;
 }
+const newCurrent = (n) => ({ target: n, owners: Array.from({ length: n }, (_, i) => i % 4), slots: Array(n).fill(null) });
+/** كل مملكة لها خانة وصاحب، وتسجيل خانة ما يمس الباقي. يحوّل الألعاب القديمة (ks) للشكل الجديد. */
+function fixCurrent(c) {
+  if (!Array.isArray(c.slots)) c.slots = Array.isArray(c.ks) ? [...c.ks] : [];
+  const n = Math.max(c.target || 0, c.slots.length, 1);
+  while (c.slots.length < n) c.slots.push(null);
+  c.target = n;
+  if (!Array.isArray(c.owners)) c.owners = [];
+  while (c.owners.length < n) c.owners.push(c.owners.length % 4);
+  delete c.ks;
+  return c;
+}
 const defaults = () => ({
   teams: ["الفريق الأول", "الفريق الثاني"],
   players: ["لاعب ١", "لاعب ٢", "لاعب ٣", "لاعب ٤"],
   settings: { kingdoms: DEFAULT_KINGDOMS },
-  current: { ks: [], target: DEFAULT_KINGDOMS },
+  current: newCurrent(DEFAULT_KINGDOMS),
   history: [],
 });
 function load() {
@@ -38,7 +50,7 @@ function load() {
       const s = defaults();
       if (o.players) s.players = o.players;
       if (o.teams) s.teams = o.teams;
-      if (Array.isArray(o.ks)) s.current.ks = o.ks;
+      if (Array.isArray(o.ks)) s.current = fixCurrent({ ks: o.ks, target: DEFAULT_KINGDOMS });
       return s;
     }
   } catch {
@@ -47,6 +59,7 @@ function load() {
   return defaults();
 }
 let S = load();
+S.current = fixCurrent(S.current);
 const clone = (x) => JSON.parse(JSON.stringify(x));
 function snap(label, extra = {}) {
   S.undo = [...(S.undo || []), { label, current: clone(S.current), ...extra }].slice(-10);
@@ -55,7 +68,7 @@ function undo() {
   const u = (S.undo || []).pop();
   if (!u) return;
   if (u.archivedId) S.history = S.history.filter((x) => x.id !== u.archivedId);
-  S.current = u.current;
+  S.current = fixCurrent(u.current);
   F = blankForm();
   flash = "";
   save();
@@ -239,8 +252,12 @@ let F = blankForm();
 let flash = "";
 let board = "teams"; // leaderboard tab
 let monthSel = "";
-const ks = () => S.current.ks;
-const complete = () => ks().length >= S.current.target && !F.edit;
+const slots = () => S.current.slots;
+const ks = () => slots().filter(Boolean); // الممالك المسجلة بترتيب الخانات
+const nextEmpty = () => slots().findIndex((x) => !x);
+const curSlot = () => (F.slot != null && F.slot < slots().length ? F.slot : nextEmpty());
+const ownerName = (i) => S.players[S.current.owners[i]];
+const complete = () => slots().length > 0 && slots().every(Boolean) && F.slot == null;
 const curTotals = () => teamTotals(ks());
 
 function badge(totals, t, any = true) {
@@ -264,10 +281,10 @@ function totalsCards() {
 }
 
 function progress() {
-  const n = ks().length;
   const target = S.current.target;
-  const dots = Array.from({ length: target }, (_, i) => `<i class="${i < n ? "on" : i === n && !complete() ? "now" : ""}"></i>`).join("");
-  const label = complete() ? "انتهت الممالك" : `المملكة ${n + 1} من ${target}`;
+  const cs = curSlot();
+  const dots = slots().map((x, i) => `<i class="${x ? "on" : i === cs && !complete() ? "now" : ""}"></i>`).join("");
+  const label = complete() ? "انتهت الممالك" : `المملكة ${cs + 1} من ${target} · ${esc(ownerName(cs))}`;
   return `<div class="prog" role="status"><span>${label}</span><span class="dots" aria-hidden="true">${dots}</span></div>`;
 }
 
@@ -277,6 +294,21 @@ function rosterOptions() {
   S.players.forEach((n) => n && !/^لاعب [١-٤]$/.test(n) && set.add(n.trim()));
   return `<datalist id="roster">${[...set].map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist>`;
 }
+function slotBar() {
+  const cs = curSlot();
+  const tabs = slots()
+    .map((x, i) => `<button class="chip slot" data-act="slot" data-n="${i}" aria-pressed="${i === cs}">${i + 1} · ${esc(ownerName(i))}${x ? " ✓" : ""}</button>`)
+    .join("");
+  const setup = slots()
+    .map(
+      (x, i) => `<div class="own"><span>المملكة ${i + 1}</span><div class="chips sm">${[0, 1, 2, 3]
+        .map((pl) => `<button class="chip t${pl % 2}" data-act="setowner" data-n="${i}" data-p="${pl}" aria-pressed="${S.current.owners[i] === pl}" ${x ? "disabled" : ""}>${esc(S.players[pl])}</button>`)
+        .join("")}</div></div>`,
+    )
+    .join("");
+  return `<div class="slots"><div class="chips sm" aria-label="الممالك">${tabs}</div>
+    <details class="setup" ${ks().length === 0 ? "open" : ""}><summary>مين صاحب كل مملكة؟</summary>${setup}</details></div>`;
+}
 function ownerPicker() {
   const row = (kind, label) => `<div class="own"><span>${label}</span><div class="chips sm">${[0, 1, 2, 3]
     .map((i) => `<button class="chip t${i % 2}" data-act="owner" data-kind="${kind}" data-i="${i}" aria-pressed="${F.owner[kind] === i}">${esc(S.players[i])}</button>`)
@@ -284,7 +316,8 @@ function ownerPicker() {
   return `<div class="owners"><h3>صاحب المملكة <small>(اختياري)</small></h3>${row("t", "تركس")}${row("c", "كومبلكس")}</div>`;
 }
 function entryPanel() {
-  const title = F.edit ? `تعديل المملكة ${F.edit}` : `المملكة ${ks().length + 1}`;
+  const cs = curSlot();
+  const title = `${F.edit ? "تعديل " : ""}المملكة ${cs + 1} · صاحبها ${esc(ownerName(cs))}`;
   const groups = [0, 1]
     .map((t) => {
       const rows = [t, t + 2]
@@ -304,8 +337,8 @@ function entryPanel() {
       return `<div class="grp"><div class="gl t${t}" id="gl${t}">${esc(S.teams[t])}</div>${rows}</div>`;
     })
     .join("");
-  return `<section class="panel" aria-labelledby="kh"><h2 id="kh">${title}</h2>${groups}
-    ${ownerPicker()}<div class="kres" id="kres"></div>${rosterOptions()}<div class="msg" id="fmsg" role="status"></div>
+  return `<section class="panel" aria-labelledby="kh"><h2 id="kh">${title}</h2>${slotBar()}${groups}
+    <div class="kres" id="kres"></div>${rosterOptions()}<div class="msg" id="fmsg" role="status"></div>
     <div class="actions"><button class="btn primary" data-act="save">${F.edit ? "حفظ التعديل" : "سجّل المملكة"}</button>
     ${F.edit ? '<button class="btn" data-act="cancel">إلغاء</button>' : '<button class="btn" data-act="clear">تفريغ</button>'}</div></section>`;
 }
@@ -325,7 +358,7 @@ function kingdomCard(k, n, { editable = true, names = S.players, teams = S.teams
     })
     .join("");
   const ow = [k.owner?.t, k.owner?.c];
-  const owTxt = [ow[0] != null ? `تركس: ${esc(names[ow[0]])}` : "", ow[1] != null ? `كومبلكس: ${esc(names[ow[1]])}` : ""].filter(Boolean).join(" · ");
+  const owTxt = ow[0] != null && ow[0] === ow[1] ? `صاحبها: ${esc(names[ow[0]])}` : [ow[0] != null ? `تركس: ${esc(names[ow[0]])}` : "", ow[1] != null ? `كومبلكس: ${esc(names[ow[1]])}` : ""].filter(Boolean).join(" · ");
   return `<article class="kc"><header><h3>المملكة ${n + 1}${owTxt ? ` <small class="ow">👑 ${owTxt}</small>` : ""}</h3>${
     editable
       ? `<div class="mini"><button class="btn small" data-act="edit" data-n="${n}">تعديل</button><button class="btn small danger" data-act="del" data-n="${n}">حذف</button></div>`
@@ -361,8 +394,10 @@ function liveGame() {
 
 function gameView() {
   const cum = cumulative(ks());
-  const list = ks()
-    .map((k, n) => kingdomCard(k, n, { cum: cum[n] }))
+  let ci = 0;
+  const list = slots()
+    .map((k, n) => (k ? kingdomCard(k, n, { cum: cum[ci++] }) : ""))
+    .filter(Boolean)
     .reverse()
     .join("");
   const finish = ks().length > 0 && !complete() ? `<button class="btn small" data-act="finish">أنهِ اللعبة الآن</button>` : "";
@@ -534,7 +569,8 @@ function live() {
     }
   }
   // الإجمالي فوق يتحدث فورا مع الكتابة (يشمل المملكة اللي تنكتب الحين)
-  const base = ks().filter((_, i) => i !== F.edit - 1);
+  const cs0 = curSlot();
+  const base = slots().filter((x, i) => x && i !== cs0);
   const has = formHasInput(F);
   const tot = teamTotals(has ? [...base, k] : base);
   const anyK = has || base.length > 0;
@@ -574,7 +610,7 @@ async function archive() {
   const g = makeGame({ teams: S.teams, players: S.players, ks: ks(), id: uid(), date: new Date().toISOString() });
   snap("حفظ اللعبة في السجل", { archivedId: g.id });
   S.history.unshift(g);
-  S.current = { ks: [], target: S.settings.kingdoms };
+  S.current = newCurrent(S.settings.kingdoms);
   F = blankForm();
   flash = "انحفظت اللعبة في السجل. هذي لعبة جديدة.";
   save();
@@ -688,16 +724,15 @@ document.addEventListener("click", async (e) => {
     }
     delete k.auto;
     delete k.over;
-    const wasEdit = !!F.edit;
-    snap(wasEdit ? "تعديل المملكة" : "تسجيل المملكة");
-    if (F.edit) {
-      S.current.ks[F.edit - 1] = k;
-      flash = "تم حفظ التعديل.";
-    } else {
-      S.current.ks.push(k);
-      flash = ks().length >= S.current.target ? "" : `تم تسجيل المملكة ${ks().length}. هذي المملكة التالية.`;
-    }
+    const cs = curSlot();
+    if (cs < 0) return;
+    const wasEdit = F.edit != null;
+    k.owner = { t: S.current.owners[cs], c: S.current.owners[cs] };
+    snap(wasEdit ? `تعديل المملكة ${cs + 1}` : `تسجيل المملكة ${cs + 1}`);
+    slots()[cs] = k; // تسجيل مملكة ما يمس باقي الممالك
     F = blankForm();
+    if (wasEdit) flash = `تم حفظ المملكة ${cs + 1}.`;
+    else flash = slots().every(Boolean) ? "" : `تم تسجيل المملكة ${cs + 1}. التالية: المملكة ${nextEmpty() + 1} (${ownerName(nextEmpty())}).`;
     save();
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -706,17 +741,23 @@ document.addEventListener("click", async (e) => {
   } else if (a === "card") {
     const gm = b.dataset.id === "live" ? liveGame() : S.history.find((x) => x.id === b.dataset.id);
     if (gm) showCard(gm);
-  } else if (a === "owner") {
-    const kind = b.dataset.kind;
-    F.owner[kind] = F.owner[kind] === i ? null : i;
-    $("#view").innerHTML = gameView();
-    live();
+  } else if (a === "slot") {
+    const n = Number(b.dataset.n);
+    F = slots()[n] ? formFromKingdom(slots()[n], n) : blankForm();
+    F.slot = n;
+    flash = "";
+    render();
+  } else if (a === "setowner") {
+    S.current.owners[Number(b.dataset.n)] = Number(b.dataset.p);
+    save();
+    render();
   } else if (a === "clear" || a === "cancel") {
     F = blankForm();
     flash = "";
     render();
   } else if (a === "edit") {
-    F = formFromKingdom(ks()[Number(b.dataset.n)], Number(b.dataset.n));
+    F = formFromKingdom(slots()[Number(b.dataset.n)], Number(b.dataset.n));
+    F.slot = Number(b.dataset.n);
     flash = "";
     render();
     $("#kh")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -724,8 +765,8 @@ document.addEventListener("click", async (e) => {
     const n = Number(b.dataset.n);
     if (await ask({ title: `حذف المملكة ${n + 1}؟`, body: "تنحذف نتائجها من اللعبة الحالية.", ok: "احذف", danger: true })) {
       snap(`حذف المملكة ${n + 1}`);
-      S.current.ks.splice(n, 1);
-      if (F.edit) F = blankForm();
+      slots()[n] = null;
+      F = blankForm();
       save();
       render();
     }
@@ -733,13 +774,19 @@ document.addEventListener("click", async (e) => {
   else if (a === "undo") undo();
   else if (a === "addk") {
     snap("إضافة مملكة");
-    S.current.target = ks().length + 1;
+    S.current.slots.push(null);
+    S.current.owners.push(S.current.owners.length % 4);
+    S.current.target = S.current.slots.length;
+    F = blankForm();
     save();
     render();
   } else if (a === "finish") {
     if (await ask({ title: "إنهاء اللعبة الآن؟", body: `تنحسب النتيجة النهائية من ${ks().length} ممالك.`, ok: "أنهِ اللعبة" })) {
       snap("إنهاء اللعبة");
-      S.current.target = ks().length;
+      S.current.owners = S.current.owners.filter((_, i) => slots()[i]);
+      S.current.slots = ks();
+      S.current.target = S.current.slots.length;
+      F = blankForm();
       save();
       render();
       playLosers();
@@ -748,7 +795,7 @@ document.addEventListener("click", async (e) => {
   } else if (a === "reset") {
     if (await ask({ title: "تبدأ من جديد؟", body: "تنمسح ممالك اللعبة الحالية ولا تنحفظ في السجل.", ok: "ابدأ من جديد", danger: true })) {
       snap("بدء من جديد");
-      S.current = { ks: [], target: S.settings.kingdoms };
+      S.current = newCurrent(S.settings.kingdoms);
       F = blankForm();
       flash = "";
       save();
@@ -781,7 +828,7 @@ document.addEventListener("click", async (e) => {
     save();
   } else if (a === "kinc" || a === "kdec") {
     S.settings.kingdoms = Math.max(1, Math.min(12, S.settings.kingdoms + (a === "kinc" ? 1 : -1)));
-    if (ks().length === 0) S.current.target = S.settings.kingdoms;
+    if (ks().length === 0) S.current = newCurrent(S.settings.kingdoms);
     save();
     $("#kn").textContent = S.settings.kingdoms;
   } else if (a === "export") {
@@ -794,6 +841,7 @@ document.addEventListener("click", async (e) => {
       if (o.app !== "trexnaha" || !o.data || !Array.isArray(o.data.history) || !o.data.current) throw new Error("bad");
       if (await ask({ title: "استرجاع النسخة؟", body: "تحل محل اللعبة الحالية والسجل الموجود.", ok: "استرجع", danger: true })) {
         S = { ...defaults(), ...o.data };
+        S.current = fixCurrent(S.current);
         save();
         $("#bmsg").textContent = "تم الاسترجاع.";
         toast("تم الاسترجاع");
