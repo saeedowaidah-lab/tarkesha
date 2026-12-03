@@ -48,7 +48,7 @@ const sourceTeam = (f, kind) => {
  * One team is typed, the other is ALWAYS the remainder, so every kingdom is zero-sum:
  *   trix:    other = 500 - mine           (350 -> other +150)
  *   complex: other = -500 - mine (signed) (-50 -> -450, +50 -> -550)
- * The remainder goes on the first player of the other team; its partner gets 0.
+ * The remainder belongs to the whole other team and is split evenly between its two players.
  * Whatever was typed on the other team is ignored.
  */
 export function kingdomFromForm(f) {
@@ -61,15 +61,17 @@ export function kingdomFromForm(f) {
     const o = 1 - st;
     const mine = t[st] + t[st + 2];
     over.t = mine > TRIX_POOL;
-    t[o] = Math.max(0, TRIX_POOL - mine);
-    t[o + 2] = 0;
+    const rest = Math.max(0, TRIX_POOL - mine);
+    t[o] = Math.ceil(rest / 2); // الباقي للفريق كله، يتوزع بالتساوي على لاعبيه
+    t[o + 2] = rest - t[o];
     auto.t = o;
   }
   const sc = sourceTeam(f, "c");
   if (sc !== null) {
     const o = 1 - sc;
-    c[o] = 0 - COMPLEX_POOL - (c[sc] + c[sc + 2]);
-    c[o + 2] = 0;
+    const rest = 0 - COMPLEX_POOL - (c[sc] + c[sc + 2]);
+    c[o] = rest < 0 ? Math.floor(rest / 2) : Math.ceil(rest / 2);
+    c[o + 2] = rest - c[o];
     auto.c = o;
   }
   const r = t.map((v, i) => v + c[i]);

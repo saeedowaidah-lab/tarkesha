@@ -21,32 +21,32 @@ test("typed sign is detected", () => {
   assert.equal(typedSign("30"), null);
 });
 
+const tp = (k) => [k.r[0] + k.r[2], k.r[1] + k.r[3]];
+const split = (k, kind, team) => [k[kind][team], k[kind][team + 2]];
+
 test("kingdom: trix positive, complex negative by default, result is the sum", () => {
   const k = kingdomFromForm(form(["200", "", "100", ""], ["100", "", "0", ""]));
-  assert.deepEqual(k.t, [200, 200, 100, 0]);
-  assert.deepEqual(k.c, [-100, -400, 0, 0]);
-  assert.deepEqual(k.r, [100, -200, 100, 0]);
+  assert.deepEqual(k.t, [200, 100, 100, 100]); // الباقي 200 يتوزع على لاعبي الفريق الثاني
+  assert.deepEqual(k.c, [-100, -200, 0, -200]);
+  assert.deepEqual(tp(k), [200 + 100 - 100, 200 - 400]);
 });
 
 test("complex can be positive per player", () => {
   const k = kingdomFromForm(form(["", "", "", ""], ["100", "", "", ""], [false, true, true, true]));
-  assert.deepEqual(k.c, [100, -600, 0, 0]);
+  assert.equal(k.c[0], 100);
+  assert.equal(k.c[1] + k.c[3], -600);
 });
 
 test("edit round trip keeps the result, and never invents a remainder", () => {
-  // تركس فقط: ما تنضاف كومبلكس -500 للفريق الثاني عند التعديل
   const k = kingdomFromForm(form(["350", "", "", ""], ["", "", "", ""]));
   const f = formFromKingdom(k, 2);
   assert.equal(f.edit, 3);
   assert.deepEqual(f.c, ["", "", "", ""]);
   assert.deepEqual(kingdomFromForm(f).r, k.r);
-  // تركس وكومبلكس موجب
   const k2 = kingdomFromForm(form(["200", "", "100", ""], ["50", "", "0", ""], [false, true, true, true]));
   assert.deepEqual(kingdomFromForm(formFromKingdom(k2, 0)).r, k2.r);
-  // كومبلكس سالب يكتبه الفريق الثاني
   const k3 = kingdomFromForm({ ...form(["", "", "", ""], ["", "40", "", ""]), src: { t: null, c: 1 } });
-  assert.deepEqual(kingdomFromForm(formFromKingdom(k3, 0)).r, k3.r);
-  assert.deepEqual(kingdomFromForm(formFromKingdom(k3, 0)).c, k3.c);
+  assert.deepEqual(tp(kingdomFromForm(formFromKingdom(k3, 0))), tp(k3));
 });
 
 test("empty form has no input", () => {
@@ -124,39 +124,39 @@ test("aggregate players use their own totals", () => {
   assert.equal(s.wins, 1);
 });
 
-test("auto remainder: trix pool 500 (350 -> other +150)", () => {
+test("auto remainder: trix pool 500 (350 -> other team +150, split between its players)", () => {
   const k = kingdomFromForm(form(["350", "", "", ""], ["", "", "", ""]));
-  assert.deepEqual(k.t, [350, 150, 0, 0]);
-  assert.deepEqual(k.r, [350, 150, 0, 0]);
+  assert.deepEqual(tp(k), [350, 150]);
+  assert.deepEqual(split(k, "t", 1), [75, 75]);
 });
 
 test("auto remainder: complex pool -500 (-50 -> other -450, +50 -> other -550)", () => {
   const a = kingdomFromForm(form(["", "", "", ""], ["50", "", "", ""]));
-  assert.deepEqual(a.r, [-50, -450, 0, 0]);
+  assert.deepEqual(tp(a), [-50, -450]);
   const b = kingdomFromForm(form(["", "", "", ""], ["50", "", "", ""], [false, true, true, true]));
-  assert.deepEqual(b.r, [50, -550, 0, 0]);
+  assert.deepEqual(tp(b), [50, -550]);
+  const odd = kingdomFromForm(form(["", "", "", ""], ["175", "", "", ""]));
+  assert.deepEqual(tp(odd), [-175, -325]);
+  assert.deepEqual(split(odd, "c", 1), [-163, -162]);
 });
 
 test("auto remainder from the second team sums its partners", () => {
   const a = kingdomFromForm(form(["", "100", "", "50"], ["", "", "", ""]));
-  assert.deepEqual(a.t, [350, 100, 0, 50]);
+  assert.deepEqual(tp(a), [350, 150]);
 });
 
 test("every kingdom is zero-sum: the typed team decides, the other team is the remainder", () => {
   const f = { ...form(["350", "", "200", ""], ["150", "", "300", ""]), src: { t: 0, c: 0 } };
-  const k = kingdomFromForm(f);
-  assert.equal(k.over.t, true); // 550 > 500
+  assert.equal(kingdomFromForm(f).over.t, true); // 550 > 500
   const ok = kingdomFromForm({ ...form(["300", "100", "", ""], ["50", "20", "", ""]), src: { t: 0, c: 1 } });
-  assert.deepEqual(ok.t, [300, 200, 0, 0]);
-  assert.deepEqual(ok.c, [-480, -20, 0, 0]);
+  assert.deepEqual(tp(ok), [300 - 480, 200 - 20]);
   assert.equal(ok.r.reduce((a, b) => a + b, 0), 0);
 });
 
 test("auto remainder survives edit round trip", () => {
   const k = kingdomFromForm(form(["350", "", "", ""], ["50", "", "", ""], [false, true, true, true]));
-  const k2 = kingdomFromForm(formFromKingdom(k, 0));
-  assert.deepEqual(k2.r, k.r);
-  assert.deepEqual(k.r, [400, -400, 0, 0]);
+  assert.deepEqual(tp(k), [400, -400]);
+  assert.deepEqual(kingdomFromForm(formFromKingdom(k, 0)).r, k.r);
 });
 
 test("owner is carried through kingdom, form and game", () => {

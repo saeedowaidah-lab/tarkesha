@@ -338,7 +338,7 @@ function entryPanel() {
           </div></div>`,
         )
         .join("");
-      return `<div class="grp"><div class="gl t${t}" id="gl${t}">${esc(S.teams[t])}</div>${rows}</div>`;
+      return `<div class="grp"><div class="gl t${t}" id="gl${t}">${esc(S.teams[t])}</div><div class="ab" id="ab${t}" hidden></div>${rows}</div>`;
     })
     .join("");
   return `<section class="panel" aria-labelledby="kh"><h2 id="kh">${title}</h2>${slotBar()}${groups}
@@ -558,19 +558,27 @@ function live() {
     const e = $("#r" + i);
     if (e) e.innerHTML = fmt(k.r[i]);
   }
-  // الباقي من الـ500 يتحسب تلقائيا للفريق الثاني ويظهر في خانته
+  // الباقي من الـ500 يروح للفريق كله (مو للاعب واحد) ويظهر في شريط فوق الفريق
+  const autoTeams = new Set([k.auto.t, k.auto.c].filter((x) => x !== null));
   for (let i = 0; i < 4; i++) {
     const ti = $("#t" + i), ci = $("#c" + i);
-    if (ti) {
-      const a = k.auto.t === i;
-      ti.placeholder = a ? String(k.t[i]) : "0";
-      ti.classList.toggle("auto", a);
+    if (ti) ti.placeholder = "0";
+    if (ci) ci.placeholder = "0";
+    const isAuto = autoTeams.has(i % 2);
+    ti?.closest(".pl")?.classList.toggle("dim", isAuto);
+    if (isAuto) {
+      const r = $("#r" + i);
+      if (r) r.textContent = "—";
     }
-    if (ci) {
-      const a = k.auto.c === i;
-      ci.placeholder = a ? (k.c[i] < 0 ? "−" : "+") + Math.abs(k.c[i]) : "0";
-      ci.classList.toggle("auto", a);
-    }
+  }
+  for (let t = 0; t < 2; t++) {
+    const ab = $("#ab" + t);
+    if (!ab) continue;
+    const parts = [];
+    if (k.auto.t === t) parts.push(`تركس ${plain(k.t[t] + k.t[t + 2])}`);
+    if (k.auto.c === t) parts.push(`كومبلكس ${plain(k.c[t] + k.c[t + 2])}`);
+    ab.innerHTML = parts.length ? `الباقي تلقائياً لـ${esc(S.teams[t])}: <b>${parts.join(" · ")}</b>` : "";
+    ab.hidden = !parts.length;
   }
   // الإجمالي فوق يتحدث فورا مع الكتابة (يشمل المملكة اللي تنكتب الحين)
   const cs0 = curSlot();
