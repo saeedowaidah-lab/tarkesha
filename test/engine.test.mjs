@@ -33,13 +33,20 @@ test("complex can be positive per player", () => {
   assert.deepEqual(k.c, [100, -600, 0, 0]);
 });
 
-test("form <-> kingdom round trip keeps signs and numbers", () => {
-  const k = kingdomFromForm(form(["200", "", "100", "50"], ["100", "50", "0", "20"], [false, true, true, false]));
+test("edit round trip keeps the result, and never invents a remainder", () => {
+  // تركس فقط: ما تنضاف كومبلكس -500 للفريق الثاني عند التعديل
+  const k = kingdomFromForm(form(["350", "", "", ""], ["", "", "", ""]));
   const f = formFromKingdom(k, 2);
   assert.equal(f.edit, 3);
-  const k2 = kingdomFromForm(f);
-  assert.deepEqual(k2.r, k.r);
-  assert.deepEqual(k2.c, k.c);
+  assert.deepEqual(f.c, ["", "", "", ""]);
+  assert.deepEqual(kingdomFromForm(f).r, k.r);
+  // تركس وكومبلكس موجب
+  const k2 = kingdomFromForm(form(["200", "", "100", ""], ["50", "", "0", ""], [false, true, true, true]));
+  assert.deepEqual(kingdomFromForm(formFromKingdom(k2, 0)).r, k2.r);
+  // كومبلكس سالب يكتبه الفريق الثاني
+  const k3 = kingdomFromForm({ ...form(["", "", "", ""], ["", "40", "", ""]), src: { t: null, c: 1 } });
+  assert.deepEqual(kingdomFromForm(formFromKingdom(k3, 0)).r, k3.r);
+  assert.deepEqual(kingdomFromForm(formFromKingdom(k3, 0)).c, k3.c);
 });
 
 test("empty form has no input", () => {

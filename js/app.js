@@ -294,6 +294,7 @@ function rosterOptions() {
   S.players.forEach((n) => n && !/^لاعب [١-٤]$/.test(n) && set.add(n.trim()));
   return `<datalist id="roster">${[...set].map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist>`;
 }
+const ORD = ["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة", "التاسعة", "العاشرة", "الحادية عشرة", "الثانية عشرة"];
 function slotBar() {
   const cs = curSlot();
   const tabs = slots()
@@ -301,13 +302,13 @@ function slotBar() {
     .join("");
   const setup = slots()
     .map(
-      (x, i) => `<div class="own"><span>المملكة ${i + 1}</span><div class="chips sm">${[0, 1, 2, 3]
+      (x, i) => `<div class="own2"><b>مين صاحب المملكة ${ORD[i] || i + 1}؟</b><div class="g4">${[0, 1, 2, 3]
         .map((pl) => `<button class="chip t${pl % 2}" data-act="setowner" data-n="${i}" data-p="${pl}" aria-pressed="${S.current.owners[i] === pl}" ${x ? "disabled" : ""}>${esc(S.players[pl])}</button>`)
         .join("")}</div></div>`,
     )
     .join("");
   return `<div class="slots"><div class="chips sm" aria-label="الممالك">${tabs}</div>
-    <details class="setup" ${ks().length === 0 ? "open" : ""}><summary>مين صاحب كل مملكة؟</summary>${setup}</details></div>`;
+    <details class="setup" ${ks().length === 0 ? "open" : ""}><summary>ترتيب الممالك: مين صاحب كل مملكة؟</summary>${setup}</details></div>`;
 }
 function ownerPicker() {
   const row = (kind, label) => `<div class="own"><span>${label}</span><div class="chips sm">${[0, 1, 2, 3]

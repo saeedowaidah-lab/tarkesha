@@ -76,15 +76,30 @@ export function kingdomFromForm(f) {
   const owner = { t: f.owner?.t ?? null, c: f.owner?.c ?? null };
   return { t, c, r, auto, over, owner };
 }
+/**
+ * Rebuild the entry form from a saved kingdom. Only the typed team is filled (the other team is the remainder),
+ * and a kind (trix / complex) that was never entered stays blank, so saving again changes nothing.
+ */
 export function formFromKingdom(k, index) {
-  return {
-    t: k.t.map(String),
-    c: k.c.map((x) => String(Math.abs(x))),
-    neg: k.c.map((x) => x <= 0),
-    src: { t: 0, c: 0 },
-    owner: { t: k.owner?.t ?? null, c: k.owner?.c ?? null },
-    edit: index + 1,
-  };
+  const f = blankForm();
+  f.edit = index + 1;
+  f.owner = { t: k.owner?.t ?? null, c: k.owner?.c ?? null };
+  for (const kind of ["t", "c"]) {
+    const sums = [k[kind][0] + k[kind][2], k[kind][1] + k[kind][3]];
+    if (sums[0] === 0 && sums[1] === 0) continue; // ما انكتب
+    const st = sums[0] !== 0 ? 0 : 1;
+    f.src[kind] = st;
+    for (const i of [st, st + 2]) {
+      const v = k[kind][i];
+      if (v === 0) continue;
+      if (kind === "t") f.t[i] = String(v);
+      else {
+        f.c[i] = String(Math.abs(v));
+        f.neg[i] = v < 0;
+      }
+    }
+  }
+  return f;
 }
 
 /* ---------- totals ---------- */

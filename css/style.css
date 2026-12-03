@@ -209,3 +209,5 @@ textarea{width:100%;min-height:110px;background:var(--paper);border:1px solid va
 details.setup{margin-top:8px;background:var(--bg2,#f2eee3);border-radius:12px;padding:8px 12px}
 details.setup summary{cursor:pointer;font-size:14px;font-weight:600}
 .chip:disabled{opacity:.45;cursor:not-allowed}
+.own2{margin:10px 0}.own2>b{display:block;font-size:14px;margin-bottom:6px}
+.g4{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g4 .chip{width:100%;padding:10px 8px;font-size:14px;text-align:center}
