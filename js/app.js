@@ -78,6 +78,7 @@ function undo() {
 function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify(S));
+    localStorage.setItem(KEY + ":draft", JSON.stringify(F));
   } catch {
     banner("المتصفح ما يسمح بحفظ النتائج. لا تقفل الصفحة، وانسخ النتيجة بعد كل لعبة.");
   }
@@ -248,7 +249,13 @@ const playLosers = () => {
 };
 
 /* ---------- game state ---------- */
-let F = blankForm();
+let F = (() => {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY + ":draft") || "null");
+    if (d && Array.isArray(d.t) && d.t.length === 4 && Array.isArray(d.c) && d.c.length === 4 && Array.isArray(d.neg)) return { ...blankForm(), ...d };
+  } catch {}
+  return blankForm();
+})();
 let flash = "";
 let board = "teams"; // leaderboard tab
 let monthSel = "";
@@ -707,7 +714,7 @@ document.addEventListener("click", async (e) => {
   if (a === "sign") {
     F.neg[i] = b.dataset.neg === "1";
     F.src.c = i % 2;
-    for (const j of [0, 1, 2, 3]) if (j % 2 !== i % 2) F.c[j] = "";
+    try { localStorage.setItem(KEY + ":draft", JSON.stringify(F)); } catch {}
     flash = "";
     $("#view").innerHTML = gameView();
     live();
@@ -914,15 +921,9 @@ document.addEventListener("input", (e) => {
     const d = digits(raw);
     if (d !== t.value) t.value = d;
     F[f][i] = d;
-    // الفريق اللي تكتب له هو المصدر، والثاني ياخذ الباقي تلقائيا
+    // آخر فريق كتبت له هو اللي يحسب الباقي منه (لو كتبت للفريقين ما فيه باقي تلقائي)
     F.src[f] = i % 2;
-    for (const j of [0, 1, 2, 3]) {
-      if (j % 2 !== i % 2 && F[f][j] !== "") {
-        F[f][j] = "";
-        const el = $("#" + f + j);
-        if (el) el.value = "";
-      }
-    }
+    try { localStorage.setItem(KEY + ":draft", JSON.stringify(F)); } catch {}
     flash = "";
     live();
   } else if (t.dataset.name !== undefined) {

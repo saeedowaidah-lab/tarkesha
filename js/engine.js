@@ -37,10 +37,10 @@ export const COMPLEX_POOL = 500; // مجموع نقاط الكومبلكس في 
 const teamHas = (arr, team) => arr[team] !== "" || arr[team + 2] !== "";
 /** The team that is typed for a kind (t or c): the one edited last, else the one that has input. */
 const sourceTeam = (f, kind) => {
-  const s = f.src?.[kind];
-  if (s === 0 || s === 1) return teamHas(f[kind], s) ? s : null;
-  if (teamHas(f[kind], 0)) return 0;
-  if (teamHas(f[kind], 1)) return 1;
+  const a = teamHas(f[kind], 0), b = teamHas(f[kind], 1);
+  if (a && b) return null; // كتبت للفريقين: كل شي يدوي، ما فيه باقي تلقائي
+  if (a) return 0;
+  if (b) return 1;
   return null;
 };
 /**
