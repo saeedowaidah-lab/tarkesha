@@ -322,12 +322,11 @@ function ownerPicker() {
 function entryPanel() {
   const cs = curSlot();
   const title = `${F.edit ? "تعديل " : ""}المملكة ${cs + 1} · صاحبها ${esc(ownerName(cs))}`;
-  const groups = [0, 1]
-    .map((t) => {
-      const rows = [t, t + 2]
-        .map(
-          (i) => `<div class="pl">
+  const rowsHtml = [0, 1, 2, 3]
+    .map(
+      (i) => `<div class="pl tm${i % 2}">
           <div class="pt"><b class="ordn" title="ترتيب المملكة">${i + 1}</b><input class="nm" list="roster" data-name="${i}" value="${esc(S.players[i])}" maxlength="20" aria-label="اسم اللاعب" autocomplete="off"><span class="res" id="r${i}"></span></div>
+          <div class="tag t${i % 2}">${esc(S.teams[i % 2])}</div>
           <div class="fields">
             <label class="fld"><span>تركس</span><input class="vin" type="text" inputmode="numeric" autocomplete="off" data-f="t" data-i="${i}" id="t${i}" value="${esc(F.t[i])}" placeholder="0" aria-label="تركس ${esc(S.players[i])}"></label>
             <div class="fld"><span>كومبلكس</span><div class="in">
@@ -336,11 +335,9 @@ function entryPanel() {
                 <button class="p" data-act="sign" data-i="${i}" data-neg="0" aria-pressed="${!F.neg[i]}" aria-label="موجب">+</button></div>
               <input class="vin" type="text" inputmode="numeric" autocomplete="off" data-f="c" data-i="${i}" id="c${i}" value="${esc(F.c[i])}" placeholder="0" aria-label="كومبلكس ${esc(S.players[i])}"></div></div>
           </div></div>`,
-        )
-        .join("");
-      return `<div class="grp"><div class="gl t${t}" id="gl${t}">${esc(S.teams[t])}</div><div class="ab" id="ab${t}" hidden></div>${rows}</div>`;
-    })
+    )
     .join("");
+  const groups = `<div class="grp">${rowsHtml}</div><div class="abs"><div class="ab t0" id="ab0" hidden></div><div class="ab t1" id="ab1" hidden></div></div>`;
   return `<section class="panel" aria-labelledby="kh"><h2 id="kh">${title}</h2>${slotBar()}${groups}
     <div class="kres" id="kres"></div>${rosterOptions()}<div class="msg" id="fmsg" role="status"></div>
     <div class="actions"><button class="btn primary" data-act="save">${F.edit ? "حفظ التعديل" : "سجّل المملكة"}</button>
