@@ -193,3 +193,15 @@ test("both teams typed: totals must match the pools, otherwise flagged", () => {
   const ok = kingdomFromForm(form(["350", "150", "", ""], ["175", "325", "", ""]));
   assert.deepEqual([ok.bad.t, ok.bad.c], [0, 0]);
 });
+
+test("row = kingdom of its owner: other team gets the remainder in totals only", async () => {
+  const { kingdomFromRow, teamTotals } = await import("../js/engine.js");
+  const f = form(["200", "", "", ""], ["175", "", "", ""]);
+  const a = kingdomFromRow(f, 0);
+  assert.deepEqual(a.r, [25, 0, 0, 0]);
+  assert.deepEqual(a.x, [0, -25]);
+  const g = form(["", "350", "", ""], ["", "155", "", ""]);
+  const b = kingdomFromRow(g, 1);
+  assert.deepEqual(b.x, [-195, 0]);
+  assert.deepEqual(teamTotals([a, b]), [-170, 170]);
+});

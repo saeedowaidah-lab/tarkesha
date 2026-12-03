@@ -1,6 +1,6 @@
 import {
   ORDER, TEAM_OF, DEFAULT_KINGDOMS, latin, digits, typedSign, blankForm, formHasInput,
-  kingdomFromForm, formFromKingdom, playerTotals, teamPair, kTeam, teamTotals, winnerOf, cumulative, awards, inMonth, monthsOf,
+  kingdomFromForm, kingdomFromRow, rowHasInput, formFromKingdom, playerTotals, teamPair, kTeam, teamTotals, winnerOf, cumulative, awards, inMonth, monthsOf,
   makeGame, aggregate,
 } from "./engine.js";
 
@@ -263,6 +263,23 @@ const slots = () => S.current.slots;
 const ks = () => slots().filter(Boolean); // الممالك المسجلة بترتيب الخانات
 const nextEmpty = () => slots().findIndex((x) => !x);
 const curSlot = () => (F.slot != null && F.slot < slots().length ? F.slot : nextEmpty());
+/** خانة المملكة اللي تنكتب في صف اللاعب i: خانة التعديل لو هو صاحبها، وإلا أول مملكة فاضية له. */
+function rowSlot(i) {
+  const o = S.current.owners;
+  if (F.slot != null && o[F.slot] === i) return F.slot;
+  return slots().findIndex((x, j) => !x && o[j] === i);
+}
+/** عند تعديل مملكة نعرض صف صاحبها فقط. */
+function onlyOwnerRow(f, n) {
+  const o = S.current.owners[n];
+  if (f.t[o] === "" && f.c[o] === "") return f;
+  for (let j = 0; j < 4; j++)
+    if (j !== o) {
+      f.t[j] = "";
+      f.c[j] = "";
+    }
+  return f;
+}
 const ownerName = (i) => S.players[S.current.owners[i]];
 const complete = () => slots().length > 0 && slots().every(Boolean) && F.slot == null;
 const curTotals = () => teamTotals(ks());
@@ -327,13 +344,13 @@ function ownerPicker() {
   return `<div class="owners"><h3>صاحب المملكة <small>(اختياري)</small></h3>${row("t", "تركس")}${row("c", "كومبلكس")}</div>`;
 }
 function entryPanel() {
-  const cs = curSlot();
-  const title = `${F.edit ? "تعديل " : ""}المملكة ${cs + 1} · صاحبها ${esc(ownerName(cs))}`;
+  const title = F.edit ? `تعديل المملكة ${F.slot + 1} · صاحبها ${esc(ownerName(F.slot))}` : "سجّل نتيجة كل مملكة عند صاحبها";
   const rowsHtml = [0, 1, 2, 3]
     .map(
       (i) => `<div class="pl tm${i % 2}">
           <div class="pt"><b class="ordn" title="ترتيب المملكة">${i + 1}</b><input class="nm" list="roster" data-name="${i}" value="${esc(S.players[i])}" maxlength="20" aria-label="اسم اللاعب" autocomplete="off"><span class="res" id="r${i}"></span></div>
           <div class="tag t${i % 2}">${esc(S.teams[i % 2])}</div>
+          <div class="ab t${i % 2}" id="ab${i}" hidden></div>
           <div class="fields">
             <label class="fld"><span>تركس</span><input class="vin" type="text" inputmode="numeric" autocomplete="off" data-f="t" data-i="${i}" id="t${i}" value="${esc(F.t[i])}" placeholder="0" aria-label="تركس ${esc(S.players[i])}"></label>
             <div class="fld"><span>كومبلكس</span><div class="in">
@@ -344,7 +361,7 @@ function entryPanel() {
           </div></div>`,
     )
     .join("");
-  const groups = `<div class="grp">${rowsHtml}</div><div class="abs"><div class="ab t0" id="ab0" hidden></div><div class="ab t1" id="ab1" hidden></div></div>`;
+  const groups = `<div class="grp">${rowsHtml}</div>`;
   return `<section class="panel" aria-labelledby="kh"><h2 id="kh">${title}</h2>${slotBar()}${groups}
     <div class="kres" id="kres"></div>${rosterOptions()}<div class="msg" id="fmsg" role="status"></div>
     <div class="actions"><button class="btn primary" data-act="save">${F.edit ? "حفظ التعديل" : "سجّل المملكة"}</button>
@@ -564,32 +581,35 @@ function route() {
 /* ---------- live preview of the form ---------- */
 function live() {
   if (!$("#kres")) return;
-  const k = kingdomFromForm(F);
+  // كل صف = مملكة صاحبها هذا اللاعب، والفريق الثاني ياخذ الباقي في الإجمالي فقط
+  const rows = [0, 1, 2, 3].filter((i) => rowHasInput(F, i));
+  const rk = rows.map((i) => ({ i, k: kingdomFromRow(F, i) }));
   for (let i = 0; i < 4; i++) {
     const e = $("#r" + i);
-    if (e) e.innerHTML = fmt(k.r[i]);
-  }
-  // الباقي من الـ500 يروح للفريق كله (مو للاعب واحد) ويظهر في شريط فوق الفريق
-  for (let i = 0; i < 4; i++) {
-    const ti = $("#t" + i), ci = $("#c" + i);
-    if (ti) ti.placeholder = "0";
-    if (ci) ci.placeholder = "0";
-    ti?.closest(".pl")?.classList.remove("dim");
-  }
-  for (let t = 0; t < 2; t++) {
-    const ab = $("#ab" + t);
+    const x = rk.find((q) => q.i === i);
+    if (e) e.innerHTML = fmt(x ? x.k.r[i] : 0);
+    const ab = $("#ab" + i);
     if (!ab) continue;
     const parts = [];
-    if (k.auto.t === t) parts.push(`تركس ${plain(500 - (k.t[1 - t] + k.t[3 - t]))}`);
-    if (k.auto.c === t) parts.push(`كومبلكس ${plain(0 - 500 - (k.c[1 - t] + k.c[3 - t]))}`);
-    ab.innerHTML = parts.length ? `يضاف للإجمالي فقط لـ${esc(S.teams[t])}: <b>${parts.join(" · ")}</b>` : "";
+    if (x) {
+      const o = 1 - (i % 2);
+      if (x.k.auto.t !== null) parts.push(`تركس ${plain(500 - (x.k.t[i]))}`);
+      if (x.k.auto.c !== null) parts.push(`كومبلكس ${plain(0 - 500 - x.k.c[i])}`);
+      ab.innerHTML = parts.length ? `الباقي لـ${esc(S.teams[o])} (يضاف للإجمالي): <b>${parts.join(" · ")}</b>` : "";
+    } else ab.innerHTML = "";
     ab.hidden = !parts.length;
   }
-  // الإجمالي فوق يتحدث فورا مع الكتابة (يشمل المملكة اللي تنكتب الحين)
-  const cs0 = curSlot();
-  const base = slots().filter((x, i) => x && i !== cs0);
-  const has = formHasInput(F);
-  const tot = teamTotals(has ? [...base, k] : base);
+  // الإجمالي فوق يتحدث فورا مع الكتابة (يشمل الممالك اللي تنكتب الحين)
+  const typedSlots = new Set(rows.map((i) => rowSlot(i)));
+  const base = slots().filter((x, i) => x && !typedSlots.has(i));
+  const has = rows.length > 0;
+  const k = { r: [0, 0, 0, 0], x: [0, 0] };
+  for (const q of rk) {
+    q.k.r.forEach((v, j) => (k.r[j] += v));
+    k.x[0] += q.k.x[0];
+    k.x[1] += q.k.x[1];
+  }
+  const tot = teamTotals(has ? [...base, ...rk.map((q) => q.k)] : base);
   const anyK = has || base.length > 0;
   for (let t = 0; t < 2; t++) {
     const el = $("#ts" + t);
@@ -599,13 +619,14 @@ function live() {
     $("#tb" + t).innerHTML = badge(tot, t, anyK);
     el.closest(".team").classList.toggle("lead", anyK && winnerOf(tot) === t);
   }
-  $("#kres").innerHTML = [0, 1].map((t) => `<div class="kr t${t}"><small>نتيجة المملكة: ${esc(S.teams[t])}</small><b>${fmt(kTeam(k)[t])}</b></div>`).join("");
+  $("#kres").innerHTML = [0, 1].map((t) => `<div class="kr t${t}"><small>نتيجة ما كتبته: ${esc(S.teams[t])}</small><b>${fmt(kTeam(k)[t])}</b></div>`).join("");
   const m = $("#fmsg");
-  m.className = flash && !formHasInput(F) ? "msg ok" : "msg";
-  m.textContent = flash && !formHasInput(F) ? flash : "";
-  if (problem(k)) {
+  m.className = flash && !has ? "msg ok" : "msg";
+  m.textContent = flash && !has ? flash : "";
+  const bad = rk.map((q) => ({ i: q.i, p: problem(q.k) })).find((q) => q.p);
+  if (bad) {
     m.className = "msg warn";
-    m.textContent = problem(k);
+    m.textContent = `${S.players[bad.i]}: ${bad.p}`;
   }
 }
 
@@ -732,25 +753,30 @@ document.addEventListener("click", async (e) => {
       m.textContent = "اكتب النقاط أول.";
       return;
     }
-    const k = kingdomFromForm(F);
-    if (problem(k)) {
+    const msg = (t) => {
       const m = $("#fmsg");
       m.className = "msg warn";
-      m.textContent = problem(k);
-      return;
+      m.textContent = t;
+    };
+    const plan = [];
+    for (const i of [0, 1, 2, 3].filter((x) => rowHasInput(F, x))) {
+      const k = kingdomFromRow(F, i);
+      if (problem(k)) return msg(`${S.players[i]}: ${problem(k)}`);
+      const idx = rowSlot(i);
+      if (idx < 0) return msg(`كل ممالك ${S.players[i]} مسجلة. عدّلها من القائمة تحت.`);
+      delete k.auto;
+      delete k.over;
+      delete k.bad;
+      k.owner = { t: i, c: i };
+      plan.push([idx, k]);
     }
-    delete k.auto;
-    delete k.over;
-    delete k.bad;
-    const cs = curSlot();
-    if (cs < 0) return;
     const wasEdit = F.edit != null;
-    k.owner = { t: S.current.owners[cs], c: S.current.owners[cs] };
-    snap(wasEdit ? `تعديل المملكة ${cs + 1}` : `تسجيل المملكة ${cs + 1}`);
-    slots()[cs] = k; // تسجيل مملكة ما يمس باقي الممالك
+    const names = plan.map(([idx]) => idx + 1).join(" و");
+    snap(wasEdit ? `تعديل المملكة ${names}` : `تسجيل المملكة ${names}`);
+    for (const [idx, k] of plan) slots()[idx] = k; // كل مملكة تنحفظ لوحدها وما تمس الباقي
     F = blankForm();
-    if (wasEdit) flash = `تم حفظ المملكة ${cs + 1}.`;
-    else flash = slots().every(Boolean) ? "" : `تم تسجيل المملكة ${cs + 1}. التالية: المملكة ${nextEmpty() + 1} (${ownerName(nextEmpty())}).`;
+    if (wasEdit) flash = `تم حفظ المملكة ${names}.`;
+    else flash = slots().every(Boolean) ? "" : `تم تسجيل المملكة ${names}. التالية: المملكة ${nextEmpty() + 1} (${ownerName(nextEmpty())}).`;
     save();
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -761,7 +787,7 @@ document.addEventListener("click", async (e) => {
     if (gm) showCard(gm);
   } else if (a === "slot") {
     const n = Number(b.dataset.n);
-    F = slots()[n] ? formFromKingdom(slots()[n], n) : blankForm();
+    F = slots()[n] ? onlyOwnerRow(formFromKingdom(slots()[n], n), n) : blankForm();
     F.slot = n;
     flash = "";
     render();
@@ -778,7 +804,7 @@ document.addEventListener("click", async (e) => {
     flash = "";
     render();
   } else if (a === "edit") {
-    F = formFromKingdom(slots()[Number(b.dataset.n)], Number(b.dataset.n));
+    F = onlyOwnerRow(formFromKingdom(slots()[Number(b.dataset.n)], Number(b.dataset.n)), Number(b.dataset.n));
     F.slot = Number(b.dataset.n);
     flash = "";
     render();

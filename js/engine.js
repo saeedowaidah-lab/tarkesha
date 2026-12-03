@@ -79,6 +79,19 @@ export function kingdomFromForm(f) {
   return { t, c, r, x, auto, over, bad, owner };
 }
 /**
+ * كل صف في شاشة الإدخال = مملكة صاحبها هذا اللاعب. الأرقام المكتوبة لفريق صاحب المملكة،
+ * والفريق الثاني ياخذ الباقي من الـ500 تلقائياً في الإجمالي فقط (x).
+ */
+export function kingdomFromRow(f, i) {
+  const sub = blankForm();
+  sub.t[i] = f.t[i];
+  sub.c[i] = f.c[i];
+  sub.neg[i] = f.neg[i];
+  sub.src = { t: i % 2, c: i % 2 };
+  return kingdomFromForm(sub);
+}
+export const rowHasInput = (f, i) => f.t[i] !== "" || f.c[i] !== "";
+/**
  * Rebuild the entry form from a saved kingdom. Only the typed team is filled (the other team is the remainder),
  * and a kind (trix / complex) that was never entered stays blank, so saving again changes nothing.
  */
