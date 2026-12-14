@@ -205,3 +205,15 @@ test("row = kingdom of its owner: other team gets the remainder in totals only",
   assert.deepEqual(b.x, [-195, 0]);
   assert.deepEqual(teamTotals([a, b]), [-170, 170]);
 });
+
+test("king of hearts is kept per kingdom and counted in awards", async () => {
+  const { kingdomFromRow, makeGame, awards } = await import("../js/engine.js");
+  const f = { ...form(["200", "", "", ""], ["175", "", "", ""]), king: [null, 2, null, null] };
+  assert.equal(kingdomFromRow(f, 0).king, null);
+  const g = { ...f, king: [3, null, null, null] };
+  const k = kingdomFromRow(g, 0);
+  assert.equal(k.king, 3);
+  const game = makeGame({ teams: ["أ", "ب"], players: ["1", "2", "3", "فهد"], ks: [k], id: "k", date: "2026-12-01" });
+  assert.equal(game.ks[0].king, 3);
+  assert.ok(awards([game]).find((x) => x.name === "فهد" && x.title.includes("شايب")));
+});

@@ -219,3 +219,5 @@ details.setup summary{cursor:pointer;font-size:14px;font-weight:600}
 .tag.t1{background:#d6e4f0;color:#24608f}
 .pl.tm0{border-inline-start:4px solid #b4402a}.pl.tm1{border-inline-start:4px solid #24608f}
 .abs{display:grid;gap:6px;margin-top:8px}
+.king{margin-top:8px;display:grid;gap:4px;font-size:13px;color:var(--muted,#6b6459)}
+.kingline{margin:6px 0;padding:6px 12px;border-radius:10px;background:#f6e3df;font-size:14px}

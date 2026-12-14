@@ -27,7 +27,7 @@ export function typedSign(s) {
 
 /* ---------- one kingdom ---------- */
 export function blankForm() {
-  return { t: ["", "", "", ""], c: ["", "", "", ""], neg: [true, true, true, true], src: { t: null, c: null }, owner: { t: null, c: null }, slot: null, edit: null };
+  return { t: ["", "", "", ""], c: ["", "", "", ""], neg: [true, true, true, true], king: [null, null, null, null], src: { t: null, c: null }, owner: { t: null, c: null }, slot: null, edit: null };
 }
 export function formHasInput(f) {
   return f.t.some((x) => x !== "") || f.c.some((x) => x !== "");
@@ -88,7 +88,9 @@ export function kingdomFromRow(f, i) {
   sub.c[i] = f.c[i];
   sub.neg[i] = f.neg[i];
   sub.src = { t: i % 2, c: i % 2 };
-  return kingdomFromForm(sub);
+  const k = kingdomFromForm(sub);
+  k.king = f.king?.[i] ?? null; // مين اكل شايب الكبة (اختياري، ما يغير النقاط)
+  return k;
 }
 export const rowHasInput = (f, i) => f.t[i] !== "" || f.c[i] !== "";
 /**
@@ -162,7 +164,7 @@ export function makeGame({ teams, players, ks, id, date }) {
     date,
     teams: [...teams],
     players: [...players],
-    ks: ks.map((k) => ({ t: [...k.t], c: [...k.c], r: [...k.r], x: [k.x?.[0] || 0, k.x?.[1] || 0], owner: { t: k.owner?.t ?? null, c: k.owner?.c ?? null } })),
+    ks: ks.map((k) => ({ t: [...k.t], c: [...k.c], r: [...k.r], x: [k.x?.[0] || 0, k.x?.[1] || 0], king: k.king ?? null, owner: { t: k.owner?.t ?? null, c: k.owner?.c ?? null } })),
     playerTotals: pt,
     totals,
     winner: winnerOf(totals),
@@ -285,5 +287,14 @@ export function awards(history) {
   if (worst && Number.isFinite(worst.worstK)) out.push({ icon: "💥", title: "أسوأ نتيجة في مملكة", name: worst.name, value: String(worst.worstK) });
   const own = pick(rows, (e) => (e.ownedT ?? 0) + (e.ownedC ?? 0));
   if (own && (own.ownedT || own.ownedC)) out.push({ icon: "👑", title: "أكثر صاحب مملكة", name: own.name, value: ar((own.ownedT || 0) + (own.ownedC || 0), "مملكة وحدة", "مملكتين", "ممالك", "مملكة") });
+  const kc = new Map();
+  for (const g of history) for (const k of g.ks) if (k.king != null && g.players[k.king]) {
+    const key = normName(g.players[k.king]);
+    const e = kc.get(key) || { name: g.players[k.king].trim(), n: 0 };
+    e.n++;
+    kc.set(key, e);
+  }
+  const kk = [...kc.values()].sort((u, v) => v.n - u.n)[0];
+  if (kk) out.push({ icon: "👴", title: "أكثر واحد اكل شايب الكبة", name: kk.name, value: ar(kk.n, "مرة وحدة", "مرتين", "مرات", "مرة") });
   return out;
 }

@@ -272,6 +272,8 @@ function rowSlot(i) {
 /** عند تعديل مملكة نعرض صف صاحبها فقط. */
 function onlyOwnerRow(f, n) {
   const o = S.current.owners[n];
+  f.king = [null, null, null, null];
+  f.king[o] = slots()[n]?.king ?? null;
   if (f.t[o] === "" && f.c[o] === "") return f;
   for (let j = 0; j < 4; j++)
     if (j !== o) {
@@ -358,7 +360,10 @@ function entryPanel() {
                 <button class="m" data-act="sign" data-i="${i}" data-neg="1" aria-pressed="${F.neg[i]}" aria-label="سالب">−</button>
                 <button class="p" data-act="sign" data-i="${i}" data-neg="0" aria-pressed="${!F.neg[i]}" aria-label="موجب">+</button></div>
               <input class="vin" type="text" inputmode="numeric" autocomplete="off" data-f="c" data-i="${i}" id="c${i}" value="${esc(F.c[i])}" placeholder="0" aria-label="كومبلكس ${esc(S.players[i])}"></div></div>
-          </div></div>`,
+          </div>
+          <div class="king"><span>♥ مين اكل شايب الكبة؟</span><div class="chips sm">${[0, 1, 2, 3]
+            .map((pl) => `<button class="chip t${pl % 2}" data-act="king" data-i="${i}" data-p="${pl}" aria-pressed="${F.king?.[i] === pl}">${esc(S.players[pl])}</button>`)
+            .join("")}</div></div></div>`,
     )
     .join("");
   const groups = `<div class="grp">${rowsHtml}</div>`;
@@ -388,7 +393,7 @@ function kingdomCard(k, n, { editable = true, names = S.players, teams = S.teams
     editable
       ? `<div class="mini"><button class="btn small" data-act="edit" data-n="${n}">تعديل</button><button class="btn small danger" data-act="del" data-n="${n}">حذف</button></div>`
       : ""
-  }</header>${teamsHtml}<footer>النتيجة بعد المملكة: <span>${esc(teams[0])} ${fmt(cum.total[0])}</span> · <span>${esc(teams[1])} ${fmt(cum.total[1])}</span></footer></article>`;
+  }</header>${teamsHtml}${k.king != null && names[k.king] ? `<div class="kingline">♥ شايب الكبة: <b>${esc(names[k.king])}</b></div>` : ""}<footer>النتيجة بعد المملكة: <span>${esc(teams[0])} ${fmt(cum.total[0])}</span> · <span>${esc(teams[1])} ${fmt(cum.total[1])}</span></footer></article>`;
 }
 
 function finalCard(g, { actions = true } = {}) {
@@ -744,6 +749,13 @@ document.addEventListener("click", async (e) => {
     F.src.c = i % 2;
     try { localStorage.setItem(KEY + ":draft", JSON.stringify(F)); } catch {}
     flash = "";
+    $("#view").innerHTML = gameView();
+    live();
+  } else if (a === "king") {
+    const pl = Number(b.dataset.p);
+    if (!Array.isArray(F.king)) F.king = [null, null, null, null];
+    F.king[i] = F.king[i] === pl ? null : pl;
+    try { localStorage.setItem(KEY + ":draft", JSON.stringify(F)); } catch {}
     $("#view").innerHTML = gameView();
     live();
   } else if (a === "save") {
